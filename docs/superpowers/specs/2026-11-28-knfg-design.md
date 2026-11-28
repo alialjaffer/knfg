@@ -74,9 +74,20 @@ keeps every tool following, and it never rewrites files the user owns. The two v
       meta.json
 ```
 
-The stores directory is the only source of truth. `knfg.yaml` is derived from it and is
-safe to delete; any write regenerates it. Store names allow letters, digits, `.`, `_`, `-`.
-`:` and `/` are rejected because they are the selector separator and the path separator.
+The stores directory is the only source of truth for what is loaded. `knfg.yaml` is derived
+from it and safe to delete; any write regenerates it. The one piece of state that lives only
+in `knfg.yaml` is `current-context`: that is the record of which store is active, so a plain
+`kubectl config use-context` sticks, and deleting the file clears it. Regenerating copies the
+current context through when its target still exists. Nothing under `stores/` records which
+store is active.
+
+Every file knfg writes is mode 0600 inside a 0700 directory, whatever mode the source file
+had. These copies carry tokens and client keys, and two of the eight source files on this
+machine are world readable.
+
+Store names allow letters, digits, `.`, `_`, `-`. `:` and `/` are rejected because they are
+the selector separator and the path separator. The merged file and the stores directory are
+created by `knfg init`, so a pasted `KUBECONFIG` line never points at a missing file.
 
 ## Naming inside the merged file
 
@@ -104,6 +115,10 @@ knfg version | --version
 ```
 
 `knfg ls` with no stores prints the two-line getting-started hint instead of an empty table.
+Without `-n`, a store takes its name from the file's basename with the extension stripped and
+anything outside the allowed set replaced by `-`: `config`, `config_2`, `homelab-talos`,
+`ertiqa`, `hh`. The file's own context names are never used as store names, because three of
+the eight files on this machine would all be called `default`.
 
 Output shape, colour enabled only on a TTY:
 
@@ -132,10 +147,18 @@ context with `*` and listing its namespace when it sets one. `--json` emits
      numbered and ask which one to keep;
    - several, not a TTY, no flag: import the file's `current-context` (or the first context
      when it sets none) and print which one, so a script never hangs on a prompt.
-4. Write `stores/<name>/config` and `meta.json`, then regenerate `knfg.yaml`.
-5. Do not switch. Printing `run: knfg GKE1-prod[:ctx]` is enough, and a load in the middle of
-   a session should not move the user's kubectl without them saying so. `-f` replaces an
-   existing store; without it, a name collision is an error naming the existing source.
+4. Write `stores/<name>/config` and `meta.json` (files 0600, directory 0700), then regenerate
+   `knfg.yaml`. `meta.json.default` is the source file's `current-context` when that context was
+   imported, else the first imported context, stored in source-name space so renaming a store
+   or re-prefixing its contexts cannot invalidate it.
+5. Do not switch, with one exception: when the merged file has no `current-context` yet, adopt
+   the context just loaded. That is the first-run case, and leaving kubectl with no context
+   after a load that reported success reads as broken. Otherwise print
+   `run: knfg GKE1-prod[:ctx]`, because a load in the middle of a session should not move the
+   user's kubectl without them saying so. `-f` replaces an existing store; without it, a name
+   collision is an error naming the existing source. With `-f` and no `--all` or `--context`,
+   import the set the old store already had, so a scripted refresh of a 7-context store cannot
+   collapse it to one context and break every saved `store:context`.
 
 ## Selecting
 
@@ -154,9 +177,16 @@ Switching rewrites `current-context` in `knfg.yaml` only, written temp-file-then
 killed process cannot leave a truncated file. `knfg rm` of the active store clears
 `current-context` and says so; kubectl then has no context, exactly as if the file were fresh.
 
+Every `switch`, `ls`, and `load` also checks `$KUBECONFIG`. When it is set and is not the knfg
+path, print one line to stderr: `warning: KUBECONFIG points at ~/.kube/homelab-talos, so kubectl
+is not reading knfg's file`. Warn, never refuse, and never touch the shell. Before migration
+this machine hits that warning on every call, which is the honest signal; silently switching a
+file kubectl ignores is the exact failure knfg exists to prevent.
+
 ## Completion
 
-Cobra root command gets a `ValidArgsFunction` that reads the stores directory and returns:
+The root command, and the store arguments of `rm` and `rename`, each get a `ValidArgsFunction`
+that reads the stores directory and returns:
 
 - every store name, described with its context count;
 - every `store:context` for stores with several contexts, described with namespace and server host.
@@ -171,7 +201,10 @@ toolchain, and `make completions` regenerates them after the command surface cha
 
 The parse and write path must not lose anything a kubeconfig can carry: exec credential
 plugins with their env and args, `auth-provider` blocks, `extensions` on clusters, contexts,
-and users, `preferences`, and unknown top-level keys. Typed structs in `yaml.v3` with a
+and users, and unknown top-level keys. `preferences` is the one field that cannot survive the
+merge, because it is single-instance and eight stores cannot share it: the merged file always
+writes `preferences: {}` while each store's own copy keeps the original. Round-trip equality is
+therefore asserted per store copy, and the merge is tested for everything except that field. Typed structs in `yaml.v3` with a
 catch-all for unrecognized keys on each entity, not `map[string]any`, so ordering and
 comments are the only accepted loss.
 
@@ -225,8 +258,10 @@ Then `~/.bashrc` line 39 becomes:
 export KUBECONFIG=$HOME/.config/knfg/knfg.yaml
 ```
 
-`knfg init` prints exactly that line plus the completion line, and warns when `KUBECONFIG`
-points somewhere else. It never edits the file.
+`knfg init` creates `~/.config/knfg/` and a valid empty `knfg.yaml` first, so pasting the export
+line before the first load never points kubectl at a missing file. It then prints exactly that
+line plus the completion line, and warns when `KUBECONFIG` points somewhere else. It never edits
+a shell file.
 
 ## Performance
 
