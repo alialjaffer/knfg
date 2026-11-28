@@ -8,6 +8,7 @@ import (
 
 func run(t *testing.T, root string, args ...string) (string, error) {
 	t.Helper()
+	t.Setenv("KUBECONFIG", "")
 	var buf bytes.Buffer
 	a := &app{root: root, out: &buf, err: &buf, in: strings.NewReader(""), isTTY: false}
 	cmd := newRootCmd(a)

@@ -111,6 +111,7 @@ func absolutizeField(n *yaml.Node, key, baseDir string) {
 }
 
 func (a *app) runLoad(path string, opts loadOptions) error {
+	warnKubeconfig(a.err, mergedPath(a.root))
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return err

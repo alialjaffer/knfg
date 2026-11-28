@@ -64,6 +64,7 @@ func newRootCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			warnKubeconfig(a.err, mergedPath(a.root))
 			if len(args) == 0 {
 				return a.runLs(stores, lsAll, lsJSON)
 			}
@@ -141,6 +142,15 @@ func newRootCmd(a *app) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return a.runRename(args[0], args[1])
+		},
+	})
+
+	root.AddCommand(&cobra.Command{
+		Use:   "init",
+		Short: "Create the config directory and print the shell setup",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return runInit(a)
 		},
 	})
 
