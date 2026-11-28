@@ -211,10 +211,12 @@ func cloneNode(n *yaml.Node) *yaml.Node {
 	if n == nil {
 		return nil
 	}
-	c := *n
-	if n.Alias != nil {
-		c.Alias = cloneNode(n.Alias)
+	if n.Kind == yaml.AliasNode && n.Alias != nil {
+		return cloneNode(n.Alias)
 	}
+	c := *n
+	c.Anchor = ""
+	c.Alias = nil
 	c.Content = make([]*yaml.Node, len(n.Content))
 	for i, child := range n.Content {
 		c.Content[i] = cloneNode(child)

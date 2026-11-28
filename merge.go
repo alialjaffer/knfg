@@ -40,11 +40,13 @@ func buildMerged(stores []store, active string) (*kubeconfig, error) {
 					continue
 				}
 				newName := s.mergedContextName(name)
+				refItem := src.entry(ref.section, name)
+				if refItem == nil {
+					// kubectl lists a context with a dangling ref without complaint,
+					// so keep it rather than refusing the whole file.
+					continue
+				}
 				if k.entry(ref.section, newName) == nil {
-					refItem := src.entry(ref.section, name)
-					if refItem == nil {
-						return nil, fmt.Errorf("store %s: context %q points at missing %s %q", s.Name, ctx, entityKey[ref.section], name)
-					}
 					copied := cloneNode(refItem)
 					setField(copied, "name", newName)
 					if err := k.addEntry(ref.section, copied); err != nil {

@@ -140,12 +140,13 @@ func (a *app) runLoad(path string, opts loadOptions) error {
 
 	var ask func(string, bool) (bool, error)
 	var pick func([]string) (int, error)
-	if a.isTTY {
+	if a.ttyIn {
 		ask, pick = newPrompter(bufio.NewReader(a.in), a.out)
 	}
 
 	opts.Name = name
-	plan, err := planImport(k, path, opts, a.isTTY, ask, pick)
+	total := len(k.names("contexts"))
+	plan, err := planImport(k, path, opts, a.ttyIn, ask, pick)
 	if err != nil {
 		return err
 	}
@@ -170,6 +171,7 @@ func (a *app) runLoad(path string, opts loadOptions) error {
 	if err := absolutizePaths(k, filepath.Dir(abs)); err != nil {
 		return err
 	}
+	pruneToContexts(k, plan.Contexts)
 	body, err := k.marshal()
 	if err != nil {
 		return err
@@ -185,12 +187,19 @@ func (a *app) runLoad(path string, opts loadOptions) error {
 	}
 	active, err := rebuild(a.root, desired)
 	if err != nil {
+		if existing == nil {
+			_ = removeStore(a.root, plan.Name)
+			_, _ = rebuild(a.root, "")
+		}
 		return err
 	}
 
 	noun := "contexts"
 	if len(plan.Contexts) == 1 {
 		noun = "context"
+	}
+	if len(plan.Contexts) < total {
+		fmt.Fprintf(a.out, "using context %s\n", strings.Join(plan.Contexts, ", "))
 	}
 	fmt.Fprintf(a.out, "loaded %s (%d %s)\n", plan.Name, len(plan.Contexts), noun)
 	if active != "" && (active == plan.Name || strings.HasPrefix(active, plan.Name+":")) {
@@ -207,4 +216,33 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func pruneToContexts(k *kubeconfig, keep []string) {
+	for _, name := range k.names("contexts") {
+		if !contains(keep, name) {
+			_ = k.removeEntry("contexts", name)
+		}
+	}
+
+	usedClusters := map[string]bool{}
+	usedUsers := map[string]bool{}
+	for _, name := range k.names("contexts") {
+		body := k.body("contexts", name)
+		usedClusters[field(body, "cluster")] = true
+		usedUsers[field(body, "user")] = true
+	}
+	for _, section := range []struct {
+		name string
+		used map[string]bool
+	}{
+		{"clusters", usedClusters},
+		{"users", usedUsers},
+	} {
+		for _, name := range k.names(section.name) {
+			if !section.used[name] {
+				_ = k.removeEntry(section.name, name)
+			}
+		}
+	}
 }

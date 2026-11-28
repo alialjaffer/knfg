@@ -2,13 +2,13 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
 
 func run(t *testing.T, root string, args ...string) (string, error) {
 	t.Helper()
-	t.Setenv("KUBECONFIG", "")
 	var buf bytes.Buffer
 	a := &app{root: root, out: &buf, err: &buf, in: strings.NewReader(""), isTTY: false}
 	cmd := newRootCmd(a)
@@ -17,6 +17,11 @@ func run(t *testing.T, root string, args ...string) (string, error) {
 	cmd.SetArgs(args)
 	err := cmd.Execute()
 	return buf.String(), err
+}
+
+func TestMain(m *testing.M) {
+	os.Setenv("KUBECONFIG", "")
+	os.Exit(m.Run())
 }
 
 func TestVersionCommand(t *testing.T) {

@@ -17,10 +17,18 @@ type app struct {
 	err   io.Writer
 	in    io.Reader
 	isTTY bool
+	ttyIn bool
 }
 
 func main() {
-	a := &app{root: configRoot(), out: os.Stdout, err: os.Stderr, in: os.Stdin, isTTY: isTTY(os.Stdout)}
+	a := &app{
+		root:  configRoot(),
+		out:   os.Stdout,
+		err:   os.Stderr,
+		in:    os.Stdin,
+		isTTY: isTTY(os.Stdout),
+		ttyIn: isTTY(os.Stdin),
+	}
 	if err := newRootCmd(a).Execute(); err != nil {
 		fmt.Fprintln(a.err, err)
 		os.Exit(1)
@@ -96,6 +104,7 @@ func newRootCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			warnKubeconfig(a.err, mergedPath(a.root))
 			return a.runLs(stores, lsAllC, lsJSONC)
 		},
 	}
