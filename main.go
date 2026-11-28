@@ -11,6 +11,22 @@ import (
 
 var version = "dev"
 
+var reservedNames = map[string]bool{
+	"completion": true,
+	"current":    true,
+	"help":       true,
+	"init":       true,
+	"load":       true,
+	"ls":         true,
+	"ns":         true,
+	"pick":       true,
+	"refresh":    true,
+	"rename":     true,
+	"rm":         true,
+	"upgrade":    true,
+	"version":    true,
+}
+
 type app struct {
 	root  string
 	out   io.Writer
@@ -163,6 +179,53 @@ func newRootCmd(a *app) *cobra.Command {
 		return renameArgs(cmd, args, toComplete)
 	}
 	root.AddCommand(renameCmd)
+
+	root.AddCommand(&cobra.Command{
+		Use:   "current",
+		Short: "Print the active context",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			active := activeContext(a.root)
+			if active == "" {
+				return fmt.Errorf("no active context")
+			}
+			fmt.Fprintln(a.out, active)
+			return nil
+		},
+	})
+
+	var nsClear bool
+	nsCmd := &cobra.Command{
+		Use:   "ns [namespace]",
+		Short: "Show or set the namespace of the active context",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			ns := ""
+			if len(args) > 0 {
+				ns = args[0]
+			}
+			return a.runNs(ns, nsClear)
+		},
+	}
+	nsCmd.Flags().BoolVar(&nsClear, "clear", false, "remove the namespace override")
+	root.AddCommand(nsCmd)
+
+	root.AddCommand(&cobra.Command{
+		Use:   "refresh [store...]",
+		Short: "Re-import stores from their source files",
+		RunE: func(_ *cobra.Command, args []string) error {
+			return a.runRefresh(args)
+		},
+	})
+
+	root.AddCommand(&cobra.Command{
+		Use:   "pick",
+		Short: "Choose a context from a numbered list",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return a.runPick()
+		},
+	})
 
 	var upgradeYes bool
 	upgradeCmd := &cobra.Command{

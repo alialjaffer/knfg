@@ -273,6 +273,17 @@ No hot path. Each invocation reads a handful of small YAML files and writes one,
 under a millisecond; the cost is process start. No concurrency, no batching, no benchmark
 warranted.
 
+## Additions after 0.1.0
+
+- `knfg pick` lists every context numbered and activates a choice. It is its own
+  command, not the default, so `knfg` and `knfg ls` stay read-only and safe to pipe.
+  No TUI dependency: a numbered prompt reuses the reader `load` already has.
+- `knfg ns` stores a per-store, per-context namespace override in `meta.json` and applies
+  it at merge time, because the merged file is regenerated and would otherwise lose it.
+- `knfg refresh` re-reads `meta.source`, keeps the imported context set, and rewrites the
+  store copy.
+- Subcommand names are reserved store names.
+
 ## What is left to the builder
 
 - Exact struct field sets and the catch-all mechanism for unknown YAML keys.

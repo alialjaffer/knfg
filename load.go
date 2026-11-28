@@ -194,10 +194,7 @@ func (a *app) runLoad(path string, opts loadOptions) error {
 		return err
 	}
 
-	noun := "contexts"
-	if len(plan.Contexts) == 1 {
-		noun = "context"
-	}
+	noun := contextNoun(len(plan.Contexts))
 	if len(plan.Contexts) < total {
 		fmt.Fprintf(a.out, "using context %s\n", strings.Join(plan.Contexts, ", "))
 	}

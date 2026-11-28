@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- `knfg ns` shows, sets, or clears the namespace of the active context. The override
+  lives in store metadata, so it survives switches, `refresh`, and rebuilds.
+- `knfg refresh [store...]` re-imports stores from the files they were loaded from,
+  keeping the imported context set, for credentials that have rotated.
+- `knfg pick` lists every context numbered and activates the one you choose. It needs a
+  terminal and refuses to run when piped.
+- `knfg current` prints the active context and nothing else.
+- README usage section covering every command and the three selector spellings.
+
+### Fixed
+
+- Store names that shadow a subcommand (`ls`, `load`, and the rest) are rejected
+  instead of being accepted and then unreachable.
+
 ## [0.1.2] - 2026-11-28
 
 ### Fixed

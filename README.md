@@ -15,18 +15,78 @@ Everything lands in `~/.config/knfg/`: your source kubeconfigs are copied to
 at that file and kubectl, k9s, helm, and anything else that reads kubeconfig follow.
 Switching rewrites one line, so new shells inherit the choice.
 
-```sh
-knfg init      # prints the export line and completion setup
-knfg upgrade   # brew upgrade under Homebrew, verified download otherwise
-```
-
-Design: [docs/superpowers/specs/2026-11-28-knfg-design.md](docs/superpowers/specs/2026-11-28-knfg-design.md).
-
 ## Install
 
 ```sh
 brew install alialjaffer/tap/knfg
 ```
+
+## Usage
+
+### Choosing a cluster
+
+```sh
+knfg                     # list stores; * marks the active one
+knfg ls --all            # every context, not one row per store
+knfg ls --json           # for scripts and prompts
+knfg pick                # numbered list, type a number to activate
+knfg current             # print just the active context
+```
+
+`knfg <selector>` activates a context. Three spellings, tried in this order:
+
+| Selector | Meaning |
+|---|---|
+| `GKE1-prod:apps` | the `apps` context inside the `GKE1-prod` store |
+| `GKE1-prod` | a single-context store, or that store's remembered context |
+| `apps` | any context name that is unique across all stores |
+
+### Loading and upkeep
+
+```sh
+knfg load ~/.kube/config -n home                    # one context, no prompt
+knfg load ~/.kube/all.yaml -n cloud --all           # every context in the file
+knfg load ~/.kube/all.yaml -n cloud --context prod  # exactly one
+knfg load -f ~/.kube/config -n home                 # replace an existing store
+knfg refresh                                        # re-import every store from its source
+knfg refresh cloud                                  # just one
+knfg rename cloud cloud2
+knfg rm cloud --yes                                 # -y skips the prompt
+```
+
+`refresh` re-reads the file each store was loaded from, keeping the contexts you
+imported and any namespace you set. Use it after credentials rotate.
+
+### Namespaces
+
+```sh
+knfg ns          # print the active context's namespace
+knfg ns apps     # set it; survives switches, refresh, and rebuilds
+knfg ns --clear  # drop the override and use the source file's value
+```
+
+### Setup and upgrade
+
+```sh
+knfg init        # create the config dir and print the shell lines to add
+knfg upgrade     # brew upgrade under Homebrew, verified download otherwise
+knfg version
+```
+
+## How it works
+
+`~/.config/knfg/knfg.yaml` is the file `KUBECONFIG` points at. It holds every loaded
+store with contexts named `<store>` or `<store>:<context>`, and the active context is
+just `current-context` in that file, so `kubectl config use-context` agrees with knfg.
+The stores directory is the source of truth; the merged file is regenerated from it.
+
+Source kubeconfigs are never modified. Copies live at 0600 in a 0700 directory because
+they carry client keys and tokens.
+
+The config root is `~/.config/knfg` unless `KNFG_CONFIG_HOME` or `XDG_CONFIG_HOME` is
+set, which is how tests and probe runs avoid the real one.
+
+Design: [docs/superpowers/specs/2026-11-28-knfg-design.md](docs/superpowers/specs/2026-11-28-knfg-design.md).
 
 ## Build
 

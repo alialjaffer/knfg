@@ -30,6 +30,9 @@ func buildMerged(stores []store, active string) (*kubeconfig, error) {
 			merged := cloneNode(item)
 			setField(merged, "name", s.mergedContextName(ctx))
 			inner := mappingValue(merged, "context")
+			if ns := s.Meta.Namespaces[ctx]; ns != "" {
+				setField(inner, "namespace", ns)
+			}
 
 			for _, ref := range []struct{ section, key string }{
 				{"clusters", "cluster"},

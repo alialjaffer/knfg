@@ -13,10 +13,11 @@ import (
 )
 
 type storeMeta struct {
-	Source   string    `json:"source"`
-	Default  string    `json:"default"`
-	Contexts []string  `json:"contexts"`
-	Loaded   time.Time `json:"loaded"`
+	Source     string            `json:"source"`
+	Default    string            `json:"default"`
+	Contexts   []string          `json:"contexts"`
+	Namespaces map[string]string `json:"namespaces,omitempty"`
+	Loaded     time.Time         `json:"loaded"`
 }
 
 type store struct {
@@ -28,6 +29,13 @@ type store struct {
 func mergedPath(root string) string { return filepath.Join(root, "knfg.yaml") }
 
 func storesDir(root string) string { return filepath.Join(root, "stores") }
+
+func contextNoun(n int) string {
+	if n == 1 {
+		return "context"
+	}
+	return "contexts"
+}
 
 func sanitizeName(s string) string {
 	s = filepath.Base(s)
@@ -46,6 +54,9 @@ func sanitizeName(s string) string {
 }
 
 func validateName(s string) error {
+	if reservedNames[s] {
+		return fmt.Errorf("%q is a knfg command, pick another store name", s)
+	}
 	switch {
 	case s == "":
 		return fmt.Errorf("store name is empty")
