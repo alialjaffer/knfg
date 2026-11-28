@@ -16,7 +16,8 @@ at that file and kubectl, k9s, helm, and anything else that reads kubeconfig fol
 Switching rewrites one line, so new shells inherit the choice.
 
 ```sh
-knfg init    # prints the export line and completion setup
+knfg init      # prints the export line and completion setup
+knfg upgrade   # brew upgrade under Homebrew, verified download otherwise
 ```
 
 Design: [docs/superpowers/specs/2026-11-28-knfg-design.md](docs/superpowers/specs/2026-11-28-knfg-design.md).

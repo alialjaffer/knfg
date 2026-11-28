@@ -164,6 +164,25 @@ func newRootCmd(a *app) *cobra.Command {
 	}
 	root.AddCommand(renameCmd)
 
+	var upgradeYes bool
+	upgradeCmd := &cobra.Command{
+		Use:   "upgrade",
+		Short: "Upgrade to the latest release",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			exe, err := os.Executable()
+			if err != nil {
+				return err
+			}
+			if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+				exe = resolved
+			}
+			return a.runUpgrade(upgradeYes, version, exe)
+		},
+	}
+	upgradeCmd.Flags().BoolVarP(&upgradeYes, "yes", "y", false, "upgrade without prompting")
+	root.AddCommand(upgradeCmd)
+
 	root.AddCommand(&cobra.Command{
 		Use:   "init",
 		Short: "Create the config directory and print the shell setup",

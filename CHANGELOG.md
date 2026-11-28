@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Added
+
+- `knfg upgrade` discovers how the binary was installed: Homebrew-managed binaries run
+  `brew upgrade`, standalone release binaries download the matching asset and verify it
+  against `checksums.txt` before replacing themselves, and development builds are refused.
+
+### Changed
+
+- Go directive raised to 1.27.4.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
