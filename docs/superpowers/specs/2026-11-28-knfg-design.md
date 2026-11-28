@@ -85,6 +85,10 @@ Every file knfg writes is mode 0600 inside a 0700 directory, whatever mode the s
 had. These copies carry tokens and client keys, and two of the eight source files on this
 machine are world readable.
 
+The root is `~/.config/knfg` unless `KNFG_CONFIG_HOME` or `XDG_CONFIG_HOME` is set, so a
+throwaway config directory is one environment variable away. Never `os.UserConfigDir()`, which
+on macOS returns `~/Library/Application Support`.
+
 Store names allow letters, digits, `.`, `_`, `-`. `:` and `/` are rejected because they are
 the selector separator and the path separator. The merged file and the stores directory are
 created by `knfg init`, so a pasted `KUBECONFIG` line never points at a missing file.
