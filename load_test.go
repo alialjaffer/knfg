@@ -1,0 +1,145 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+const threeContexts = `apiVersion: v1
+kind: Config
+clusters:
+- name: c
+  cluster: {server: https://three.example:6443}
+contexts:
+- name: a
+  context: {cluster: c, user: u}
+- name: b
+  context: {cluster: c, user: u}
+- name: c
+  context: {cluster: c, user: u}
+current-context: b
+users:
+- name: u
+  user: {token: t}
+`
+
+const singleContext = `apiVersion: v1
+kind: Config
+clusters:
+- name: only
+  cluster: {server: https://one.example:6443}
+contexts:
+- name: only
+  context: {cluster: only, user: only}
+current-context: only
+users:
+- name: only
+  user: {token: t}
+`
+
+const relativePaths = `apiVersion: v1
+kind: Config
+clusters:
+- name: c1
+  cluster:
+    server: https://x:6443
+    certificate-authority: ca.crt
+contexts:
+- name: k1
+  context: {cluster: c1, user: u1}
+current-context: k1
+users:
+- name: u1
+  user:
+    client-certificate: ../c.crt
+    client-key: /abs/k.key
+`
+
+func TestPlanImport(t *testing.T) {
+	multi := mustParse(t, threeContexts)
+	one := mustParse(t, singleContext)
+	yes := func(string, bool) (bool, error) { return true, nil }
+	no := func(string, bool) (bool, error) { return false, nil }
+	pickB := func([]string) (int, error) { return 1, nil }
+
+	cases := []struct {
+		name string
+		k    *kubeconfig
+		opts loadOptions
+		tty  bool
+		ask  func(string, bool) (bool, error)
+		pick func([]string) (int, error)
+		want importPlan
+	}{
+		{"single context", one, loadOptions{Name: "solo"}, false, nil, nil,
+			importPlan{Name: "solo", Contexts: []string{"only"}, Default: "only"}},
+		{"all flag", multi, loadOptions{Name: "three", All: true}, false, nil, nil,
+			importPlan{Name: "three", Contexts: []string{"a", "b", "c"}, Default: "b"}},
+		{"context flag", multi, loadOptions{Name: "three", Context: "c"}, false, nil, nil,
+			importPlan{Name: "three", Contexts: []string{"c"}, Default: "c"}},
+		{"interactive accepts all", multi, loadOptions{Name: "three"}, true, yes, nil,
+			importPlan{Name: "three", Contexts: []string{"a", "b", "c"}, Default: "b"}},
+		{"interactive picks one", multi, loadOptions{Name: "three"}, true, no, pickB,
+			importPlan{Name: "three", Contexts: []string{"b"}, Default: "b"}},
+		{"non-interactive takes current", multi, loadOptions{Name: "three"}, false, nil, nil,
+			importPlan{Name: "three", Contexts: []string{"b"}, Default: "b"}},
+		{"non-interactive no callbacks", multi, loadOptions{}, false, nil, nil,
+			importPlan{Name: "", Contexts: []string{"b"}, Default: "b"}},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := planImport(c.k, "/tmp/kube", c.opts, c.tty, c.ask, c.pick)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.opts.Name == "" {
+				c.want.Name = "kube"
+			}
+			if got.Name != c.want.Name {
+				t.Fatalf("name %q, want %q", got.Name, c.want.Name)
+			}
+			if strings.Join(got.Contexts, ",") != strings.Join(c.want.Contexts, ",") {
+				t.Fatalf("contexts %v, want %v", got.Contexts, c.want.Contexts)
+			}
+			if got.Default != c.want.Default {
+				t.Fatalf("default %q, want %q", got.Default, c.want.Default)
+			}
+		})
+	}
+}
+
+func TestPlanImportErrors(t *testing.T) {
+	multi := mustParse(t, threeContexts)
+	if _, err := planImport(multi, "/tmp/kube", loadOptions{Context: "zz"}, false, nil, nil); err == nil {
+		t.Fatal("unknown context accepted")
+	}
+	if _, err := planImport(multi, "/tmp/kube", loadOptions{All: true, Context: "a"}, false, nil, nil); err == nil {
+		t.Fatal("--all with --context accepted")
+	}
+	if _, err := planImport(multi, "/tmp/kube", loadOptions{Name: "a:b"}, false, nil, nil); err == nil {
+		t.Fatal("name with colon accepted")
+	}
+	if _, err := planImport(mustParse(t, "apiVersion: v1\nkind: Config\n"), "/tmp/kube", loadOptions{}, false, nil, nil); err == nil {
+		t.Fatal("kubeconfig with no contexts accepted")
+	}
+}
+
+func TestAbsolutizePaths(t *testing.T) {
+	k := mustParse(t, relativePaths)
+	if err := absolutizePaths(k, "/tmp/x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := field(k.body("clusters", "c1"), "certificate-authority"); got != "/tmp/x/ca.crt" {
+		t.Fatalf("ca %q", got)
+	}
+	if got := field(k.body("users", "u1"), "client-certificate"); got != "/tmp/c.crt" {
+		t.Fatalf("cert %q", got)
+	}
+	if got := field(k.body("users", "u1"), "client-key"); got != "/abs/k.key" {
+		t.Fatalf("key %q", got)
+	}
+	if got := field(k.body("clusters", "c1"), "server"); got != "https://x:6443" {
+		t.Fatalf("server %q", got)
+	}
+}
