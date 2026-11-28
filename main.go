@@ -56,6 +56,26 @@ func newRootCmd(a *app) *cobra.Command {
 	root.SetVersionTemplate("knfg version {{.Version}}\n")
 	root.SetOut(a.out)
 	root.SetErr(a.err)
+	var (
+		loadName    string
+		loadAll     bool
+		loadContext string
+		loadForce   bool
+	)
+	loadCmd := &cobra.Command{
+		Use:   "load <kubeconfig>",
+		Short: "Register a kubeconfig as a named store",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return a.runLoad(args[0], loadOptions{Name: loadName, All: loadAll, Context: loadContext, Force: loadForce})
+		},
+	}
+	loadCmd.Flags().StringVarP(&loadName, "name", "n", "", "store name (default: file basename)")
+	loadCmd.Flags().BoolVar(&loadAll, "all", false, "import every context in the file")
+	loadCmd.Flags().StringVar(&loadContext, "context", "", "import only this context")
+	loadCmd.Flags().BoolVarP(&loadForce, "force", "f", false, "replace an existing store")
+	root.AddCommand(loadCmd)
+
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the version",

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -141,5 +143,88 @@ func TestAbsolutizePaths(t *testing.T) {
 	}
 	if got := field(k.body("clusters", "c1"), "server"); got != "https://x:6443" {
 		t.Fatalf("server %q", got)
+	}
+}
+
+func writeSource(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestLoadCommand(t *testing.T) {
+	root := t.TempDir()
+	src := writeSource(t, t.TempDir(), "homelab-talos", threeContexts)
+
+	out, err := run(t, root, "load", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"loaded homelab-talos", "now active: homelab-talos", "run: knfg homelab-talos"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("output %q missing %q", out, want)
+		}
+	}
+	s, err := loadStore(root, "homelab-talos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Meta.Contexts) != 1 || s.Meta.Default != "b" {
+		t.Fatalf("meta %+v", s.Meta)
+	}
+	if got := activeContext(root); got != "homelab-talos" {
+		t.Fatalf("active %q", got)
+	}
+}
+
+func TestLoadForceKeepsImportedSet(t *testing.T) {
+	root := t.TempDir()
+	src := writeSource(t, t.TempDir(), "three", threeContexts)
+
+	if _, err := run(t, root, "load", src, "--all"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, root, "load", src, "-f"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := loadStore(root, "three")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Meta.Contexts) != 3 {
+		t.Fatalf("contexts collapsed to %v", s.Meta.Contexts)
+	}
+}
+
+func TestLoadNameCollision(t *testing.T) {
+	root := t.TempDir()
+	src := writeSource(t, t.TempDir(), "three", threeContexts)
+
+	if _, err := run(t, root, "load", src); err != nil {
+		t.Fatal(err)
+	}
+	_, err := run(t, root, "load", src)
+	if err == nil || !strings.Contains(err.Error(), "already loaded") {
+		t.Fatalf("expected collision error, got %v", err)
+	}
+	if _, err := run(t, root, "load", src, "-f"); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+}
+
+func TestLoadRejectsBadName(t *testing.T) {
+	root := t.TempDir()
+	src := writeSource(t, t.TempDir(), "three", threeContexts)
+	if _, err := run(t, root, "load", src, "-n", "a:b"); err == nil {
+		t.Fatal("colon in name accepted")
+	}
+	if _, err := os.Stat(filepath.Join(root, "stores")); err == nil {
+		entries, _ := os.ReadDir(filepath.Join(root, "stores"))
+		if len(entries) != 0 {
+			t.Fatalf("wrote %v", entries)
+		}
 	}
 }

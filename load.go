@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -106,4 +108,102 @@ func absolutizeField(n *yaml.Node, key, baseDir string) {
 		return
 	}
 	setField(n, key, filepath.Join(baseDir, v))
+}
+
+func (a *app) runLoad(path string, opts loadOptions) error {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(abs)
+	if err != nil {
+		return fmt.Errorf("read %s: %v", path, err)
+	}
+	k, err := parseKubeconfig(b)
+	if err != nil {
+		return fmt.Errorf("%s: %v", path, err)
+	}
+
+	name := opts.Name
+	if name == "" {
+		name = sanitizeName(path)
+	}
+	if err := validateName(name); err != nil {
+		return err
+	}
+
+	existing, _ := loadStore(a.root, name)
+	if existing != nil && !opts.Force {
+		return fmt.Errorf("%s is already loaded from %s; pass -f to replace it", name, existing.Meta.Source)
+	}
+
+	var ask func(string, bool) (bool, error)
+	var pick func([]string) (int, error)
+	if a.isTTY {
+		ask, pick = newPrompter(bufio.NewReader(a.in), a.out)
+	}
+
+	opts.Name = name
+	plan, err := planImport(k, path, opts, a.isTTY, ask, pick)
+	if err != nil {
+		return err
+	}
+	if existing != nil && opts.Force && !opts.All && opts.Context == "" {
+		available := k.names("contexts")
+		var kept []string
+		for _, c := range existing.Meta.Contexts {
+			if contains(available, c) {
+				kept = append(kept, c)
+			}
+		}
+		if len(kept) > 0 {
+			plan.Contexts = kept
+			if contains(kept, existing.Meta.Default) {
+				plan.Default = existing.Meta.Default
+			} else {
+				plan.Default = kept[0]
+			}
+		}
+	}
+
+	if err := absolutizePaths(k, filepath.Dir(abs)); err != nil {
+		return err
+	}
+	body, err := k.marshal()
+	if err != nil {
+		return err
+	}
+	s := store{Name: plan.Name, Meta: storeMeta{Source: abs, Default: plan.Default, Contexts: plan.Contexts}}
+	if err := saveStore(a.root, s, body); err != nil {
+		return err
+	}
+
+	desired := ""
+	if activeContext(a.root) == "" {
+		desired = s.mergedContextName(plan.Default)
+	}
+	active, err := rebuild(a.root, desired)
+	if err != nil {
+		return err
+	}
+
+	noun := "contexts"
+	if len(plan.Contexts) == 1 {
+		noun = "context"
+	}
+	fmt.Fprintf(a.out, "loaded %s (%d %s)\n", plan.Name, len(plan.Contexts), noun)
+	if active != "" && (active == plan.Name || strings.HasPrefix(active, plan.Name+":")) {
+		fmt.Fprintf(a.out, "now active: %s\n", active)
+	}
+	fmt.Fprintf(a.out, "run: knfg %s\n", s.mergedContextName(plan.Default))
+	return nil
+}
+
+func contains(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
