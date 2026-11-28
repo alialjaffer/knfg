@@ -143,3 +143,45 @@ func TestUpgradeRefusesDevBuild(t *testing.T) {
 		t.Fatalf("error %v", err)
 	}
 }
+
+func TestLatestTagUsesRedirect(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/releases/tag/v9.9.9", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	oldURL, oldAPI := latestReleaseURL, releasesAPI
+	latestReleaseURL = srv.URL
+	releasesAPI = srv.URL + "/api-latest"
+	defer func() { latestReleaseURL, releasesAPI = oldURL, oldAPI }()
+
+	got, err := latestTag()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "v9.9.9" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestLatestTagFallsBackToAPI(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/latest", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"tag_name":"v9.9.8"}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	oldURL, oldAPI := latestReleaseURL, releasesAPI
+	latestReleaseURL = srv.URL + "/no-redirect"
+	releasesAPI = srv.URL + "/latest"
+	defer func() { latestReleaseURL, releasesAPI = oldURL, oldAPI }()
+
+	got, err := latestTag()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "v9.9.8" {
+		t.Fatalf("got %q", got)
+	}
+}

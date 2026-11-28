@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+### Fixed
+
+- `knfg upgrade` reads the latest tag from the releases page redirect instead of the
+  unauthenticated GitHub API, which answers 403 on shared egress IPs and made the upgrade
+  check fail on both work and the home Mac.
+
 ## [0.1.1] - 2026-11-28
 
 ### Added

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -23,10 +24,21 @@ const (
 )
 
 var (
-	releasesAPI = "https://api.github.com/repos/" + repoName + "/releases/latest"
-	downloadURL = "https://github.com/" + repoName + "/releases/download"
-	httpClient  = &http.Client{Timeout: 2 * time.Minute}
+	latestReleaseURL = "https://github.com/" + repoName + "/releases/latest"
+	releasesAPI      = "https://api.github.com/repos/" + repoName + "/releases/latest"
+	downloadURL      = "https://github.com/" + repoName + "/releases/download"
+	httpClient       = &http.Client{Timeout: 2 * time.Minute}
 )
+
+// The releases page redirects to the newest tag. It is not the API, so it is
+// not subject to the 60-request unauthenticated API budget that returns 403 on
+// shared egress IPs.
+var noRedirectClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
 
 type installMethod string
 
@@ -92,6 +104,34 @@ func (a *app) runUpgrade(yes bool, ver, exe string) error {
 }
 
 func latestTag() (string, error) {
+	if tag, err := tagFromRedirect(); err == nil && tag != "" {
+		return tag, nil
+	}
+	return tagFromAPI()
+}
+
+func tagFromRedirect() (string, error) {
+	req, err := http.NewRequest(http.MethodGet, latestReleaseURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := noRedirectClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	if loc == "" {
+		return "", fmt.Errorf("no redirect from %s", latestReleaseURL)
+	}
+	tag := path.Base(strings.TrimRight(loc, "/"))
+	if !strings.HasPrefix(tag, "v") {
+		return "", fmt.Errorf("unexpected redirect target %q", loc)
+	}
+	return tag, nil
+}
+
+func tagFromAPI() (string, error) {
 	resp, err := httpClient.Get(releasesAPI)
 	if err != nil {
 		return "", err
