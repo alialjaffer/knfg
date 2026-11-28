@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -181,4 +182,57 @@ func writeFileAtomic(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(name, path)
+}
+
+func (a *app) runRm(name string, yes bool) error {
+	if _, err := loadStore(a.root, name); err != nil {
+		return fmt.Errorf("no store named %s", name)
+	}
+	active := activeContext(a.root)
+	if !yes {
+		if !a.isTTY {
+			return fmt.Errorf("refusing to remove %s without --yes", name)
+		}
+		ask, _ := newPrompter(bufio.NewReader(a.in), a.out)
+		ok, err := ask(fmt.Sprintf("remove %s?", name), false)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			fmt.Fprintln(a.out, "aborted")
+			return nil
+		}
+	}
+	wasActive := active == name || strings.HasPrefix(active, name+":")
+	if err := removeStore(a.root, name); err != nil {
+		return err
+	}
+	after, err := rebuild(a.root, "")
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "removed %s\n", name)
+	if wasActive && after == "" {
+		fmt.Fprintln(a.out, "no active context; run: knfg <store>")
+	}
+	return nil
+}
+
+func (a *app) runRename(old, new string) error {
+	active := activeContext(a.root)
+	if err := renameStore(a.root, old, new); err != nil {
+		return err
+	}
+	desired := ""
+	switch {
+	case active == old:
+		desired = new
+	case strings.HasPrefix(active, old+":"):
+		desired = new + strings.TrimPrefix(active, old)
+	}
+	if _, err := rebuild(a.root, desired); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.out, "renamed %s to %s\n", old, new)
+	return nil
 }

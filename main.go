@@ -123,6 +123,27 @@ func newRootCmd(a *app) *cobra.Command {
 	loadCmd.Flags().BoolVarP(&loadForce, "force", "f", false, "replace an existing store")
 	root.AddCommand(loadCmd)
 
+	var rmYes bool
+	rmCmd := &cobra.Command{
+		Use:   "rm <store>",
+		Short: "Remove a store",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return a.runRm(args[0], rmYes)
+		},
+	}
+	rmCmd.Flags().BoolVarP(&rmYes, "yes", "y", false, "skip the confirmation")
+	root.AddCommand(rmCmd)
+
+	root.AddCommand(&cobra.Command{
+		Use:   "rename <old> <new>",
+		Short: "Rename a store",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(_ *cobra.Command, args []string) error {
+			return a.runRename(args[0], args[1])
+		},
+	})
+
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
 		Short: "Print the version",
