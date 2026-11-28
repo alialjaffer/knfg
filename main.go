@@ -84,6 +84,7 @@ func newRootCmd(a *app) *cobra.Command {
 		},
 	}
 	root.Flags().BoolVar(&lsAll, "all", false, "list every context")
+	root.ValidArgsFunction = completeStores(a.root)
 	root.Flags().BoolVar(&lsJSON, "json", false, "print JSON")
 
 	lsCmd := &cobra.Command{
@@ -134,16 +135,25 @@ func newRootCmd(a *app) *cobra.Command {
 		},
 	}
 	rmCmd.Flags().BoolVarP(&rmYes, "yes", "y", false, "skip the confirmation")
+	rmCmd.ValidArgsFunction = completeStoreNames(a.root)
 	root.AddCommand(rmCmd)
 
-	root.AddCommand(&cobra.Command{
+	renameCmd := &cobra.Command{
 		Use:   "rename <old> <new>",
 		Short: "Rename a store",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return a.runRename(args[0], args[1])
 		},
-	})
+	}
+	renameArgs := completeStoreNames(a.root)
+	renameCmd.ValidArgsFunction = func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return renameArgs(cmd, args, toComplete)
+	}
+	root.AddCommand(renameCmd)
 
 	root.AddCommand(&cobra.Command{
 		Use:   "init",

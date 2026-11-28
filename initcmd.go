@@ -43,7 +43,7 @@ Then load a kubeconfig:
 
 Completion:
 
-  bash:  source <(knfg completion bash)
+  bash:  source <(knfg completion bash)   # needs the bash-completion package
   zsh:   source <(knfg completion zsh)
 
 `, a.root, shown)
