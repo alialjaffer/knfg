@@ -46,13 +46,60 @@ func isTTY(f *os.File) bool {
 }
 
 func newRootCmd(a *app) *cobra.Command {
+	var (
+		lsAll   bool
+		lsJSON  bool
+		lsAllC  bool
+		lsJSONC bool
+	)
 	root := &cobra.Command{
-		Use:           "knfg",
+		Use:           "knfg [store[:context]]",
 		Short:         "Manage kubeconfigs as named stores",
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		Args:          cobra.MaximumNArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			stores, err := listStores(a.root)
+			if err != nil {
+				return err
+			}
+			if len(args) == 0 {
+				return a.runLs(stores, lsAll, lsJSON)
+			}
+			t, err := resolve(stores, activeContext(a.root), args[0])
+			if err != nil {
+				return err
+			}
+			active, err := rebuild(a.root, t.Name)
+			if err != nil {
+				return err
+			}
+			if active != t.Name {
+				return fmt.Errorf("could not activate %s", t.Name)
+			}
+			fmt.Fprintf(a.out, "now active: %s\n", t.Name)
+			return nil
+		},
 	}
+	root.Flags().BoolVar(&lsAll, "all", false, "list every context")
+	root.Flags().BoolVar(&lsJSON, "json", false, "print JSON")
+
+	lsCmd := &cobra.Command{
+		Use:   "ls",
+		Short: "List stores, marking the active one",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			stores, err := listStores(a.root)
+			if err != nil {
+				return err
+			}
+			return a.runLs(stores, lsAllC, lsJSONC)
+		},
+	}
+	lsCmd.Flags().BoolVar(&lsAllC, "all", false, "list every context")
+	lsCmd.Flags().BoolVar(&lsJSONC, "json", false, "print JSON")
+	root.AddCommand(lsCmd)
 	root.SetVersionTemplate("knfg version {{.Version}}\n")
 	root.SetOut(a.out)
 	root.SetErr(a.err)
