@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -34,11 +33,13 @@ func TestCompleteStores(t *testing.T) {
 		store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}},
 	)
 
-	got := completeValues(t, root, "")
-	want := []string{"pair", "pair:a", "pair:b", "solo"}
-	sort.Strings(got)
-	if strings.Join(got, " ") != strings.Join(want, " ") {
-		t.Fatalf("got %v, want %v", got, want)
+	if got := completeValues(t, root, ""); len(got) != 0 {
+		t.Fatalf("an empty prefix should leave the field to the subcommands, got %v", got)
+	}
+
+	got := completeValues(t, root, "pair")
+	if strings.Join(got, " ") != "pair" {
+		t.Fatalf("store prefix gave %v, want just the store", got)
 	}
 
 	got = completeValues(t, root, "pair:")
@@ -51,14 +52,21 @@ func TestCompleteStores(t *testing.T) {
 		t.Fatalf("prefix so gave %v", got)
 	}
 
-	got = completeValues(t, root, "adm")
-	if strings.Join(got, " ") != "solo" {
-		t.Fatalf("a source context name should complete to its qualified name, got %v", got)
+	if got := completeValues(t, root, "adm"); len(got) != 0 {
+		t.Fatalf("a bare context name should not complete from position 0, got %v", got)
 	}
 
 	for _, g := range stringSlice(t, root, "pair:a") {
+		if !strings.HasPrefix(g, "pair:a\tcontext: ") {
+			t.Fatalf("context completion %q is not labelled", g)
+		}
 		if !strings.Contains(g, "apps") {
 			t.Fatalf("completion %q lacks the namespace", g)
+		}
+	}
+	for _, g := range stringSlice(t, root, "pair\t") {
+		if g != "" && !strings.HasPrefix(g, "pair\tstore: ") {
+			t.Fatalf("store completion %q is not labelled", g)
 		}
 	}
 }

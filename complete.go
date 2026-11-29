@@ -9,30 +9,35 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// One kind of thing per prefix: empty is the commands' territory, a plain prefix
+// is store names, and only a colon opens a store's contexts.
 func completeStores(root string) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	return func(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		if len(args) > 0 {
+		if len(args) > 0 || toComplete == "" {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
 		stores, err := listStores(root)
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
+
+		contexts := strings.Contains(toComplete, ":")
 		var out []string
 		for _, s := range stores {
 			cfg, err := readStoreConfig(s)
 			if err != nil {
 				continue
 			}
-			if len(s.Meta.Contexts) > 1 && strings.HasPrefix(s.Name, toComplete) {
-				out = append(out, fmt.Sprintf("%s\t%d contexts", s.Name, len(s.Meta.Contexts)))
+			if !contexts {
+				if strings.HasPrefix(s.Name, toComplete) {
+					out = append(out, s.Name+"\tstore: "+storeDetail(cfg, s))
+				}
+				continue
 			}
 			for _, c := range s.Meta.Contexts {
-				name := s.mergedContextName(c)
-				if !strings.HasPrefix(name, toComplete) && !strings.HasPrefix(c, toComplete) {
-					continue
+				if name := s.mergedContextName(c); strings.HasPrefix(name, toComplete) {
+					out = append(out, name+"\tcontext: "+contextDetail(cfg, c))
 				}
-				out = append(out, name+"\t"+describeContext(cfg, c))
 			}
 		}
 		sort.Strings(out)
@@ -57,7 +62,14 @@ func completeStoreNames(root string) func(*cobra.Command, []string, string) ([]s
 	}
 }
 
-func describeContext(k *kubeconfig, name string) string {
+func storeDetail(k *kubeconfig, s store) string {
+	if len(s.Meta.Contexts) == 1 {
+		return contextDetail(k, s.Meta.Contexts[0])
+	}
+	return fmt.Sprintf("%d contexts", len(s.Meta.Contexts))
+}
+
+func contextDetail(k *kubeconfig, name string) string {
 	body := k.body("contexts", name)
 	parts := []string{}
 	if ns := field(body, "namespace"); ns != "" {
@@ -67,6 +79,9 @@ func describeContext(k *kubeconfig, name string) string {
 		if host := serverHost(field(cluster, "server")); host != "" {
 			parts = append(parts, host)
 		}
+	}
+	if len(parts) == 0 {
+		return "no namespace or server"
 	}
 	return strings.Join(parts, " ")
 }

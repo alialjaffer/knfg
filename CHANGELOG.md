@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
+### Changed
+
+- Completion offers one kind of thing per prefix: commands on an empty line, store names
+  for a plain prefix, and a store's contexts only after a colon. Entries are labelled
+  `store:` or `context:`.
+
+### Fixed
+
+- Completion listed every context at position 0, which mixed fifteen selectors into the
+  subcommand list with three different styles of description.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

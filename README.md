@@ -41,6 +41,10 @@ knfg current             # print just the active context
 | `GKE1-prod` | a single-context store, or that store's remembered context |
 | `apps` | any context name that is unique across all stores |
 
+Tab completion follows the same split: an empty line completes commands, a plain prefix
+completes store names, and `store:` completes that store's contexts. Every completion is
+labelled `store:` or `context:` so a mixed list never leaves you guessing.
+
 ### Loading and upkeep
 
 ```sh
