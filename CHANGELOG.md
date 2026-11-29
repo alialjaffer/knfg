@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- `knfg load` takes several files and directories in one call, skips files that are not
+  kubeconfigs, names each skip, and exits non-zero when anything was skipped.
+- Loading a store whose cluster and CA match an existing store prints a note naming the
+  other store. It is a note, not a refusal: the same cluster with different credentials
+  is legitimate.
+
+### Changed
+
+- Mass loads print one line per store plus a total, instead of a `run:` hint for each.
+
 ## [0.2.1] - 2026-11-28
 
 ### Changed

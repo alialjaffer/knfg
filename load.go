@@ -110,19 +110,82 @@ func absolutizeField(n *yaml.Node, key, baseDir string) {
 	setField(n, key, filepath.Join(baseDir, v))
 }
 
-func (a *app) runLoad(path string, opts loadOptions) error {
+func (a *app) runLoad(paths []string, opts loadOptions) error {
 	warnKubeconfig(a.err, mergedPath(a.root))
+	files, err := expandPaths(paths)
+	if err != nil {
+		return err
+	}
+	if len(files) > 1 && opts.Name != "" {
+		return fmt.Errorf("-n names one file; load them one at a time to name each")
+	}
+
+	mass := len(files) > 1
+	loaded := 0
+	var skipped []string
+	for _, f := range files {
+		if err := a.loadOne(f, opts, mass); err != nil {
+			if !mass {
+				return err
+			}
+			fmt.Fprintf(a.err, "skipped %v\n", err)
+			skipped = append(skipped, filepath.Base(f))
+			continue
+		}
+		loaded++
+	}
+	if len(skipped) > 0 {
+		return fmt.Errorf("loaded %d, skipped %d (%s)", loaded, len(skipped), strings.Join(skipped, ", "))
+	}
+	if mass {
+		fmt.Fprintf(a.out, "loaded %d stores\n", loaded)
+	}
+	return nil
+}
+
+func expandPaths(paths []string) ([]string, error) {
+	var out []string
+	for _, path := range paths {
+		fi, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		if !fi.IsDir() {
+			out = append(out, path)
+			continue
+		}
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return nil, err
+		}
+		found := 0
+		for _, e := range entries {
+			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			out = append(out, filepath.Join(path, e.Name()))
+			found++
+		}
+		if found == 0 {
+			return nil, fmt.Errorf("no files in %s", path)
+		}
+	}
+	return out, nil
+}
+
+func (a *app) loadOne(path string, opts loadOptions, quiet bool) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return err
 	}
+	shown := filepath.Base(path)
 	b, err := os.ReadFile(abs)
 	if err != nil {
-		return fmt.Errorf("read %s: %v", path, err)
+		return fmt.Errorf("%s: %v", shown, err)
 	}
 	k, err := parseKubeconfig(b)
 	if err != nil {
-		return fmt.Errorf("%s: %v", path, err)
+		return fmt.Errorf("%s: %v", shown, err)
 	}
 
 	name := opts.Name
@@ -199,11 +262,65 @@ func (a *app) runLoad(path string, opts loadOptions) error {
 		fmt.Fprintf(a.out, "using context %s\n", strings.Join(plan.Contexts, ", "))
 	}
 	fmt.Fprintf(a.out, "loaded %s (%d %s)\n", plan.Name, len(plan.Contexts), noun)
+	if other, server := sameCluster(a.root, plan.Name); other != "" {
+		fmt.Fprintf(a.out, "note: %s and %s both point at %s\n", plan.Name, other, server)
+	}
+	if quiet {
+		return nil
+	}
 	if active != "" && (active == plan.Name || strings.HasPrefix(active, plan.Name+":")) {
 		fmt.Fprintf(a.out, "now active: %s\n", active)
 	}
 	fmt.Fprintf(a.out, "run: knfg %s\n", s.mergedContextName(plan.Default))
 	return nil
+}
+
+func sameCluster(root, name string) (string, string) {
+	stores, err := listStores(root)
+	if err != nil {
+		return "", ""
+	}
+	mine := map[string]bool{}
+	for _, s := range stores {
+		if s.Name == name {
+			mine = clusterKeys(s)
+		}
+	}
+	if len(mine) == 0 {
+		return "", ""
+	}
+	for _, s := range stores {
+		if s.Name == name {
+			continue
+		}
+		for key := range clusterKeys(s) {
+			if mine[key] {
+				server, _, _ := strings.Cut(key, "|")
+				return s.Name, server
+			}
+		}
+	}
+	return "", ""
+}
+
+func clusterKeys(s store) map[string]bool {
+	k, err := readStoreConfig(s)
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, c := range k.names("contexts") {
+		cluster := k.body("clusters", field(k.body("contexts", c), "cluster"))
+		if cluster == nil {
+			continue
+		}
+		server := field(cluster, "server")
+		if server == "" {
+			continue
+		}
+		out[server+"|"+field(cluster, "certificate-authority-data")] = true
+	}
+	return out
 }
 
 func contains(list []string, want string) bool {

@@ -49,6 +49,8 @@ labelled `store:` or `context:` so a mixed list never leaves you guessing.
 
 ```sh
 knfg load ~/.kube/config -n home                    # one context, no prompt
+knfg load ~/.kube/a.yaml ~/.kube/b.yaml             # several files at once
+knfg load ~/handover/kubeconfigs                   # every file in a directory
 knfg load ~/.kube/all.yaml -n cloud --all           # every context in the file
 knfg load ~/.kube/all.yaml -n cloud --context prod  # exactly one
 knfg load -f ~/.kube/config -n home                 # replace an existing store
@@ -58,8 +60,16 @@ knfg rename cloud cloud2
 knfg rm cloud --yes                                 # -y skips the prompt
 ```
 
+A directory load takes every regular file in it and skips the ones that are not
+kubeconfigs, naming each skip and exiting non-zero if anything was skipped. Store names
+come from the file basename, so use `-n` when loading a single file.
+
 `refresh` re-reads the file each store was loaded from, keeping the contexts you
 imported and any namespace you set. Use it after credentials rotate.
+
+Loading a second file that points at the same cluster as an existing store is allowed,
+because the same cluster with different credentials is a normal setup. knfg prints a
+note naming the other store so an accidental duplicate is visible.
 
 ### Namespaces
 

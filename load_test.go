@@ -228,3 +228,113 @@ func TestLoadRejectsBadName(t *testing.T) {
 		}
 	}
 }
+
+const sameClusterOne = `apiVersion: v1
+kind: Config
+clusters:
+- name: c
+  cluster: {server: "https://same.example:6443", certificate-authority-data: QUJD}
+contexts:
+- name: one
+  context: {cluster: c, user: u}
+current-context: one
+users:
+- name: u
+  user: {token: t}
+`
+
+const sameClusterTwo = `apiVersion: v1
+kind: Config
+clusters:
+- name: other
+  cluster: {server: "https://same.example:6443", certificate-authority-data: QUJD}
+contexts:
+- name: two
+  context: {cluster: other, user: u2}
+current-context: two
+users:
+- name: u2
+  user: {token: t2}
+`
+
+func TestLoadMultiplePaths(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	a := writeSource(t, dir, "first.yml", threeContexts)
+	b := writeSource(t, dir, "second.yml", singleContext)
+
+	out, err := run(t, root, "load", a, b, "--all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "loaded first") || !strings.Contains(out, "loaded second") {
+		t.Fatalf("output %q", out)
+	}
+	stores, err := listStores(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stores) != 2 {
+		t.Fatalf("stores %v", stores)
+	}
+}
+
+func TestLoadDirectorySkipsNonKubeconfigs(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	writeSource(t, dir, "one.yml", singleContext)
+	writeSource(t, dir, "two.yml", threeContexts)
+	writeSource(t, dir, "secret.yml", "apiVersion: v1\nkind: Secret\nmetadata: {name: x}\n")
+
+	out, err := run(t, root, "load", dir, "--all")
+	if err == nil {
+		t.Fatal("a skipped file should be reported")
+	}
+	if !strings.Contains(out, "loaded one") || !strings.Contains(out, "loaded two") {
+		t.Fatalf("output %q", out)
+	}
+	if !strings.Contains(out, "secret.yml") {
+		t.Fatalf("skip not reported: %q", out)
+	}
+	stores, err := listStores(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stores) != 2 {
+		t.Fatalf("stores %v", stores)
+	}
+}
+
+func TestLoadNameNeedsOnePath(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	a := writeSource(t, dir, "a.yml", singleContext)
+	b := writeSource(t, dir, "b.yml", singleContext)
+	if _, err := run(t, root, "load", a, b, "-n", "named"); err == nil {
+		t.Fatal("-n accepted with two paths")
+	}
+}
+
+func TestLoadWarnsOnSameCluster(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	a := writeSource(t, dir, "aa.yml", sameClusterOne)
+	b := writeSource(t, dir, "bb.yml", sameClusterTwo)
+
+	if _, err := run(t, root, "load", a); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, root, "load", b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "aa") || !strings.Contains(out, "same.example:6443") {
+		t.Fatalf("no duplicate-cluster note: %q", out)
+	}
+	if _, err := loadStore(root, "aa"); err != nil {
+		t.Fatalf("first store vanished: %v", err)
+	}
+	if _, err := loadStore(root, "bb"); err != nil {
+		t.Fatal(err)
+	}
+}

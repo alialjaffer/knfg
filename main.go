@@ -137,11 +137,11 @@ func newRootCmd(a *app) *cobra.Command {
 		loadForce   bool
 	)
 	loadCmd := &cobra.Command{
-		Use:   "load <kubeconfig>",
+		Use:   "load <file|dir>...",
 		Short: "Register a kubeconfig as a named store",
-		Args:  cobra.ExactArgs(1),
+		Args:  cobra.MinimumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.runLoad(args[0], loadOptions{Name: loadName, All: loadAll, Context: loadContext, Force: loadForce})
+			return a.runLoad(args, loadOptions{Name: loadName, All: loadAll, Context: loadContext, Force: loadForce})
 		},
 	}
 	loadCmd.Flags().StringVarP(&loadName, "name", "n", "", "store name (default: file basename)")
