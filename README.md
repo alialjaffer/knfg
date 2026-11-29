@@ -60,6 +60,10 @@ Tab completion follows the same split: an empty line completes commands, a plain
 completes store names, and `store:` completes that store's contexts. Every completion is
 labelled `store:` or `context:` so a mixed list never leaves you guessing.
 
+`ls --json` emits one object per store with `name`, `active`, `source`, and a `contexts`
+array of `name`, `active`, `namespace`, `server`, `identity`, `role`. In `pick`, type the
+number to activate, or `q` to leave without changing anything.
+
 ### Loading and upkeep
 
 ```sh
@@ -69,11 +73,15 @@ knfg load ~/handover/kubeconfigs                   # every file in a directory
 knfg load ~/.kube/all.yaml -n cloud --all           # every context in the file
 knfg load ~/.kube/all.yaml -n cloud --context prod  # exactly one
 knfg load -f ~/.kube/config -n home                 # replace an existing store
+knfg load ~/.kube -y                                # yes to everything: all contexts, replace
 knfg refresh                                        # re-import every store from its source
 knfg refresh cloud                                  # just one
 knfg rename cloud cloud2
 knfg rm cloud --yes                                 # -y skips the prompt
 ```
+
+`rm` asks before removing and refuses outright when it is not on a terminal, so a script
+has to pass `--yes`.
 
 A directory load takes every regular file in it and skips the ones that are not
 kubeconfigs, warning about each skip and still exiting zero, because a folder of configs
@@ -83,6 +91,9 @@ Store names come from the file basename, so use `-n` when loading a single file.
 `-y` says yes to everything a load would ask: every context in each file, and replacing
 stores that are already loaded. It prints each replacement with the file it came from.
 It is the flag for scripting or for re-reading a directory in one shot.
+
+Exit codes: a directory scan with skipped files exits zero, a file you named that failed
+exits one, and a partial load loads what it can, lists what failed, then exits one.
 
 `refresh` re-reads the file each store was loaded from, keeping the contexts you
 imported and any namespace you set. Use it after credentials rotate.
@@ -99,13 +110,19 @@ knfg ns apps     # set it; survives switches, refresh, and rebuilds
 knfg ns --clear  # drop the override and use the source file's value
 ```
 
-### Setup and upgrade
+### Shell setup and upgrade
 
 ```sh
-knfg init        # create the config dir and print the shell lines to add
+knfg init        # create the config dir and print the lines to add to your profile
+knfg completion bash   # or zsh; Homebrew installs both
 knfg upgrade     # brew upgrade under Homebrew, verified download otherwise
 knfg version
 ```
+
+`knfg init` prints two lines: the `KUBECONFIG` export pointing at knfg's merged file, and
+the completion source line. It creates the merged file first, so pasting the export before
+your first load does not leave kubectl pointing at nothing. It never edits a profile for
+you. Bash completion needs the `bash-completion` package; zsh does not.
 
 ## How it works
 
