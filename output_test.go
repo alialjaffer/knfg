@@ -30,19 +30,19 @@ func TestRenderTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	renderTable(&buf, rows, false, false)
+	renderTable(&buf, rows, false, false, false)
 	want := "  homelab    2 contexts\n" +
 		"  minikube   1 context\n" +
-		"* pair       a            ns apps\n" +
-		"  solo       admin\n"
+		"* pair       a            exec:aws   ns apps\n" +
+		"  solo       admin        token\n"
 	if got := buf.String(); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 
 	buf.Reset()
-	renderTable(&buf, rows, true, false)
+	renderTable(&buf, rows, true, false, false)
 	got := buf.String()
-	for _, want := range []string{"  homelab\n", "    minikube\n", "    talos-default\n", "  * a", "    b\n"} {
+	for _, want := range []string{"  homelab\n", "    minikube", "    talos-default", "  * a", "    b"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("--all output missing %q:\n%s", want, got)
 		}
@@ -93,7 +93,7 @@ func TestRenderJSON(t *testing.T) {
 
 func TestEmptyStoreList(t *testing.T) {
 	var buf bytes.Buffer
-	renderTable(&buf, nil, false, false)
+	renderTable(&buf, nil, false, false, false)
 	want := "no stores loaded\nrun: knfg load <kubeconfig> -n <name>\n"
 	if got := buf.String(); got != want {
 		t.Fatalf("got %q", got)

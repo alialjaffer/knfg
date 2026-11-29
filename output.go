@@ -8,11 +8,15 @@ import (
 	"strings"
 )
 
+const contextWidth = 34
+
 type lsContext struct {
 	Name      string `json:"name"`
 	Active    bool   `json:"active"`
 	Namespace string `json:"namespace"`
 	Server    string `json:"server"`
+	Identity  string `json:"identity"`
+	Role      string `json:"role"`
 }
 
 type lsRow struct {
@@ -38,6 +42,9 @@ func buildRows(stores []store, active string) ([]lsRow, error) {
 				if cluster := cfg.body("clusters", field(body, "cluster")); cluster != nil {
 					c.Server = field(cluster, "server")
 				}
+				id := identOf(cfg, name)
+				c.Identity = id.Who
+				c.Role = id.Role
 			}
 			if s.mergedContextName(name) == active {
 				c.Active = true
@@ -50,49 +57,82 @@ func buildRows(stores []store, active string) ([]lsRow, error) {
 	return rows, nil
 }
 
-func renderTable(w io.Writer, rows []lsRow, all, paint bool) {
+type lsLine struct {
+	marker, name, context, role, namespace string
+}
+
+func renderTable(w io.Writer, rows []lsRow, all, wide, paint bool) {
 	if len(rows) == 0 {
 		fmt.Fprint(w, "no stores loaded\nrun: knfg load <kubeconfig> -n <name>\n")
 		return
 	}
 
-	nameWidth := 0
-	midWidth := 0
-	for _, r := range rows {
-		nameWidth = max(nameWidth, len(r.Name))
-		if all {
-			continue
-		}
-		midWidth = max(midWidth, len(summary(r)), len(activeContextName(r)))
-	}
-	nameWidth += 3
-	midWidth += 3
-
+	var lines []lsLine
 	for _, r := range rows {
 		marker := "  "
 		if r.Active {
 			marker = "* "
 		}
-		if paint && r.Active {
-			marker = "\x1b[32m*\x1b[0m "
-		}
 		if all {
-			fmt.Fprintln(w, strings.TrimRight(marker+r.Name, " "))
+			lines = append(lines, lsLine{marker: marker, name: r.Name})
 			for _, c := range r.Contexts {
 				cm := "  "
 				if c.Active {
 					cm = "* "
 				}
-				fmt.Fprintf(w, "  %s%s\n", cm, contextLine(c))
+				lines = append(lines, lsLine{
+					marker:    "  " + cm,
+					name:      "",
+					context:   shift(c.Name, wide),
+					role:      c.Role,
+					namespace: c.Namespace,
+				})
 			}
 			continue
 		}
-		line := marker + pad(r.Name, nameWidth) + pad(summary(r), midWidth)
-		if ns := r.namespace(); ns != "" {
-			line += "ns " + ns
+		lines = append(lines, lsLine{
+			marker:    marker,
+			name:      r.Name,
+			context:   shift(summary(r), wide),
+			role:      shownRole(r),
+			namespace: r.namespace(),
+		})
+	}
+
+	nameWidth, ctxWidth, roleWidth := 0, 0, 0
+	for _, l := range lines {
+		nameWidth = max(nameWidth, len(l.name))
+		ctxWidth = max(ctxWidth, len(l.context))
+		roleWidth = max(roleWidth, len(l.role))
+	}
+
+	for _, l := range lines {
+		line := l.marker
+		if l.name != "" {
+			line += pad(l.name, nameWidth+3)
+		}
+		line += pad(l.context, ctxWidth+3)
+		if roleWidth > 0 {
+			line += pad(l.role, roleWidth+3)
+		}
+		if l.namespace != "" {
+			line += "ns " + l.namespace
+		}
+		if paint && l.marker == "* " {
+			line = "\x1b[32m*\x1b[0m " + strings.TrimPrefix(line, "* ")
 		}
 		fmt.Fprintln(w, strings.TrimRight(line, " "))
 	}
+}
+
+// Middle truncation, because a GKE context's distinguishing part is the suffix.
+func shift(s string, wide bool) string {
+	if wide || len(s) <= contextWidth {
+		return s
+	}
+	head := (contextWidth - 3) / 2
+	tail := contextWidth - 3 - head
+	return s[:head] + "..." + s[len(s)-tail:]
 }
 
 func renderJSON(w io.Writer, rows []lsRow) error {
@@ -126,6 +166,20 @@ func activeContextName(r lsRow) string {
 	return ""
 }
 
+func shownRole(r lsRow) string {
+	if name := activeContextName(r); name != "" {
+		for _, c := range r.Contexts {
+			if c.Name == name {
+				return c.Role
+			}
+		}
+	}
+	if len(r.Contexts) == 1 {
+		return r.Contexts[0].Role
+	}
+	return ""
+}
+
 func (r lsRow) namespace() string {
 	for _, c := range r.Contexts {
 		if c.Active {
@@ -135,14 +189,6 @@ func (r lsRow) namespace() string {
 	return ""
 }
 
-func contextLine(c lsContext) string {
-	line := c.Name
-	if c.Namespace != "" {
-		line = pad(line, len(line)+3) + "ns " + c.Namespace
-	}
-	return line
-}
-
 func pad(s string, width int) string {
 	if len(s) >= width {
 		return s + " "
@@ -150,7 +196,7 @@ func pad(s string, width int) string {
 	return s + strings.Repeat(" ", width-len(s))
 }
 
-func (a *app) runLs(stores []store, all, asJSON bool) error {
+func (a *app) runLs(stores []store, all, asJSON, wide bool) error {
 	rows, err := buildRows(stores, activeContext(a.root))
 	if err != nil {
 		return err
@@ -158,6 +204,6 @@ func (a *app) runLs(stores []store, all, asJSON bool) error {
 	if asJSON {
 		return renderJSON(a.out, rows)
 	}
-	renderTable(a.out, rows, all, a.isTTY && os.Getenv("NO_COLOR") == "")
+	renderTable(a.out, rows, all, wide, a.isTTY && os.Getenv("NO_COLOR") == "")
 	return nil
 }

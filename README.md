@@ -29,9 +29,24 @@ brew install alialjaffer/tap/knfg
 knfg                     # list stores; * marks the active one
 knfg ls --all            # every context, not one row per store
 knfg ls --json           # for scripts and prompts
+knfg ls --wide           # do not truncate long context names
 knfg pick                # numbered list, type a number to activate
 knfg current             # print just the active context
+knfg current --long      # context, identity and role, tab separated
 ```
+
+```
+  aks-prod        devops2-ali-aks-cluster              admin
+  ertiqa          214006585663650...9f4bb90b0ba57b3b   system:users
+* homelab         admin@k8s-homelab                    admin          ns argocd
+  homelab-talos   7 contexts
+```
+
+The role column comes from the client certificate's subject, read locally: `system:masters`
+shows as `admin`, any other group is shown as it is, and users that authenticate through an
+exec plugin or a token show that instead. No cluster call is made, so the listing works
+offline and instantly. Context names longer than 34 characters are shortened in the middle,
+because the distinguishing part of a generated name is usually its suffix.
 
 `knfg <selector>` activates a context. Three spellings, tried in this order:
 

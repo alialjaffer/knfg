@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -73,8 +74,10 @@ func newRootCmd(a *app) *cobra.Command {
 	var (
 		lsAll   bool
 		lsJSON  bool
+		lsWide  bool
 		lsAllC  bool
 		lsJSONC bool
+		lsWideC bool
 	)
 	root := &cobra.Command{
 		Use:           "knfg [store[:context]]",
@@ -90,7 +93,7 @@ func newRootCmd(a *app) *cobra.Command {
 			}
 			warnKubeconfig(a.err, mergedPath(a.root))
 			if len(args) == 0 {
-				return a.runLs(stores, lsAll, lsJSON)
+				return a.runLs(stores, lsAll, lsJSON, lsWide)
 			}
 			t, err := resolve(stores, activeContext(a.root), args[0])
 			if err != nil {
@@ -110,6 +113,7 @@ func newRootCmd(a *app) *cobra.Command {
 	root.Flags().BoolVar(&lsAll, "all", false, "list every context")
 	root.ValidArgsFunction = completeStores(a.root)
 	root.Flags().BoolVar(&lsJSON, "json", false, "print JSON")
+	root.Flags().BoolVar(&lsWide, "wide", false, "do not truncate context names")
 
 	lsCmd := &cobra.Command{
 		Use:   "ls",
@@ -121,11 +125,12 @@ func newRootCmd(a *app) *cobra.Command {
 				return err
 			}
 			warnKubeconfig(a.err, mergedPath(a.root))
-			return a.runLs(stores, lsAllC, lsJSONC)
+			return a.runLs(stores, lsAllC, lsJSONC, lsWideC)
 		},
 	}
 	lsCmd.Flags().BoolVar(&lsAllC, "all", false, "list every context")
 	lsCmd.Flags().BoolVar(&lsJSONC, "json", false, "print JSON")
+	lsCmd.Flags().BoolVar(&lsWideC, "wide", false, "do not truncate context names")
 	root.AddCommand(lsCmd)
 	root.SetVersionTemplate("knfg version {{.Version}}\n")
 	root.SetOut(a.out)
@@ -182,7 +187,8 @@ func newRootCmd(a *app) *cobra.Command {
 	}
 	root.AddCommand(renameCmd)
 
-	root.AddCommand(&cobra.Command{
+	var currentLong bool
+	currentCmd := &cobra.Command{
 		Use:   "current",
 		Short: "Print the active context",
 		Args:  cobra.NoArgs,
@@ -191,10 +197,37 @@ func newRootCmd(a *app) *cobra.Command {
 			if active == "" {
 				return fmt.Errorf("no active context")
 			}
-			fmt.Fprintln(a.out, active)
+			if !currentLong {
+				fmt.Fprintln(a.out, active)
+				return nil
+			}
+			stores, err := listStores(a.root)
+			if err != nil {
+				return err
+			}
+			s, ctx, ok := activeTarget(stores, active)
+			if !ok {
+				fmt.Fprintln(a.out, active)
+				return nil
+			}
+			cfg, err := readStoreConfig(s)
+			if err != nil {
+				return err
+			}
+			id := identOf(cfg, ctx)
+			parts := []string{active}
+			if id.Who != "" {
+				parts = append(parts, id.Who)
+			}
+			if id.Role != "" {
+				parts = append(parts, id.Role)
+			}
+			fmt.Fprintln(a.out, strings.Join(parts, "\t"))
 			return nil
 		},
-	})
+	}
+	currentCmd.Flags().BoolVarP(&currentLong, "long", "l", false, "also print the identity and role")
+	root.AddCommand(currentCmd)
 
 	var nsClear bool
 	nsCmd := &cobra.Command{

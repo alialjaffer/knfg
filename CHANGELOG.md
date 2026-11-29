@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+### Added
+
+- `knfg ls` shows the role behind each store's credentials, read from the client
+  certificate subject with no cluster call: `system:masters` renders as `admin`, other
+  groups render as they are, and exec, token and basic-auth users say so.
+- `knfg ls --wide` turns off context-name truncation. Long names are shortened in the
+  middle at 34 characters by default.
+- `knfg current --long` prints context, identity and role as tab-separated fields.
+- `ls --json` gains `identity` and `role` per context.
+
+### Changed
+
+- Client certificates stored as file paths are parsed too, not just inline certificate data.
+
 ## [0.3.1] - 2026-11-28
 
 ### Added
