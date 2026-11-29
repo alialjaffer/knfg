@@ -287,14 +287,17 @@ func TestLoadDirectorySkipsNonKubeconfigs(t *testing.T) {
 	writeSource(t, dir, "secret.yml", "apiVersion: v1\nkind: Secret\nmetadata: {name: x}\n")
 
 	out, err := run(t, root, "load", dir, "--all")
-	if err == nil {
-		t.Fatal("a skipped file should be reported")
+	if err != nil {
+		t.Fatalf("a directory scan should not fail on a non-kubeconfig: %v", err)
 	}
 	if !strings.Contains(out, "loaded one") || !strings.Contains(out, "loaded two") {
 		t.Fatalf("output %q", out)
 	}
 	if !strings.Contains(out, "secret.yml") {
 		t.Fatalf("skip not reported: %q", out)
+	}
+	if !strings.Contains(out, "skipped 1") {
+		t.Fatalf("no skip summary: %q", out)
 	}
 	stores, err := listStores(root)
 	if err != nil {
@@ -336,5 +339,66 @@ func TestLoadWarnsOnSameCluster(t *testing.T) {
 	}
 	if _, err := loadStore(root, "bb"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLoadExplicitBadFileStillFails(t *testing.T) {
+	root := t.TempDir()
+	bad := writeSource(t, t.TempDir(), "secret.yml", "apiVersion: v1\nkind: Secret\nmetadata: {name: x}\n")
+	if _, err := run(t, root, "load", bad); err == nil {
+		t.Fatal("an explicitly named non-kubeconfig should fail")
+	}
+}
+
+func TestLoadYesReplacesSameSource(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	writeSource(t, dir, "one.yml", singleContext)
+	writeSource(t, dir, "two.yml", threeContexts)
+
+	if _, err := run(t, root, "load", dir); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, root, "load", dir, "-y")
+	if err != nil {
+		t.Fatalf("second pass: %v", err)
+	}
+	if strings.Contains(out, "already loaded") {
+		t.Fatalf("-y still collided: %q", out)
+	}
+	if !strings.Contains(out, "replaced") {
+		t.Fatalf("replacement not reported: %q", out)
+	}
+	s, err := loadStore(root, "two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Meta.Contexts) != 3 {
+		t.Fatalf("-y should import every context, got %v", s.Meta.Contexts)
+	}
+}
+
+func TestLoadYesReplacesOtherSource(t *testing.T) {
+	root := t.TempDir()
+	dir := t.TempDir()
+	a := writeSource(t, dir, "a.yml", singleContext)
+	b := writeSource(t, dir, "b.yml", threeContexts)
+
+	if _, err := run(t, root, "load", a, "-n", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, root, "load", b, "-n", "mine", "-y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "replaced mine") || !strings.Contains(out, "a.yml") {
+		t.Fatalf("replacement from another source not announced: %q", out)
+	}
+	s, err := loadStore(root, "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Meta.Source != b {
+		t.Fatalf("source %q, want %q", s.Meta.Source, b)
 	}
 }

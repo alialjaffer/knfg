@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
+### Added
+
+- `knfg load -y` answers every question a load would ask: it imports all contexts and
+  replaces stores that already exist, naming the file each replacement came from.
+
+### Changed
+
+- A directory scan treats non-kubeconfig files as warnings and exits zero; a file named
+  explicitly that is not a kubeconfig is still an error.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

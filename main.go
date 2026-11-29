@@ -135,19 +135,21 @@ func newRootCmd(a *app) *cobra.Command {
 		loadAll     bool
 		loadContext string
 		loadForce   bool
+		loadYes     bool
 	)
 	loadCmd := &cobra.Command{
 		Use:   "load <file|dir>...",
-		Short: "Register a kubeconfig as a named store",
+		Short: "Register kubeconfigs as named stores",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.runLoad(args, loadOptions{Name: loadName, All: loadAll, Context: loadContext, Force: loadForce})
+			return a.runLoad(args, loadOptions{Name: loadName, All: loadAll, Context: loadContext, Force: loadForce, Yes: loadYes})
 		},
 	}
 	loadCmd.Flags().StringVarP(&loadName, "name", "n", "", "store name (default: file basename)")
 	loadCmd.Flags().BoolVar(&loadAll, "all", false, "import every context in the file")
 	loadCmd.Flags().StringVar(&loadContext, "context", "", "import only this context")
 	loadCmd.Flags().BoolVarP(&loadForce, "force", "f", false, "replace an existing store")
+	loadCmd.Flags().BoolVarP(&loadYes, "yes", "y", false, "import every context and replace existing stores")
 	root.AddCommand(loadCmd)
 
 	var rmYes bool

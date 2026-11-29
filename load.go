@@ -15,6 +15,7 @@ type loadOptions struct {
 	All     bool
 	Context string
 	Force   bool
+	Yes     bool
 }
 
 type importPlan struct {
@@ -39,7 +40,7 @@ func planImport(k *kubeconfig, path string, opts loadOptions, interactive bool,
 
 	names := k.names("contexts")
 	if len(names) == 0 {
-		return importPlan{}, fmt.Errorf("%s has no contexts", path)
+		return importPlan{}, fmt.Errorf("has no contexts")
 	}
 	fallback := names[0]
 	if cur := k.currentContext(); cur != "" {
@@ -57,7 +58,7 @@ func planImport(k *kubeconfig, path string, opts loadOptions, interactive bool,
 				return importPlan{Name: name, Contexts: []string{n}, Default: n}, nil
 			}
 		}
-		return importPlan{}, fmt.Errorf("%s has no context %q (has %s)", path, opts.Context, strings.Join(names, ", "))
+		return importPlan{}, fmt.Errorf("no context %q (has %s)", opts.Context, strings.Join(names, ", "))
 	}
 	if len(names) == 1 {
 		return importPlan{Name: name, Contexts: []string{names[0]}, Default: names[0]}, nil
@@ -120,38 +121,58 @@ func (a *app) runLoad(paths []string, opts loadOptions) error {
 		return fmt.Errorf("-n names one file; load them one at a time to name each")
 	}
 
+	if opts.Yes {
+		opts.All = true
+		opts.Force = true
+	}
+
 	mass := len(files) > 1
-	loaded := 0
-	var skipped []string
+	loaded, scannedSkips := 0, 0
+	var failed []string
 	for _, f := range files {
-		if err := a.loadOne(f, opts, mass); err != nil {
-			if !mass {
-				return err
-			}
-			fmt.Fprintf(a.err, "skipped %v\n", err)
-			skipped = append(skipped, filepath.Base(f))
+		err := a.loadOne(f.path, opts, mass)
+		if err == nil {
+			loaded++
 			continue
 		}
-		loaded++
+		if f.scanned {
+			fmt.Fprintf(a.err, "skipped %v\n", err)
+			scannedSkips++
+			continue
+		}
+		if !mass {
+			return err
+		}
+		fmt.Fprintf(a.err, "failed %v\n", err)
+		failed = append(failed, filepath.Base(f.path))
 	}
-	if len(skipped) > 0 {
-		return fmt.Errorf("loaded %d, skipped %d (%s)", loaded, len(skipped), strings.Join(skipped, ", "))
+	if len(failed) > 0 {
+		return fmt.Errorf("loaded %d, failed %d (%s)", loaded, len(failed), strings.Join(failed, ", "))
 	}
 	if mass {
-		fmt.Fprintf(a.out, "loaded %d stores\n", loaded)
+		fmt.Fprintf(a.out, "loaded %d stores", loaded)
+		if scannedSkips > 0 {
+			fmt.Fprintf(a.out, ", skipped %d", scannedSkips)
+		}
+		fmt.Fprintln(a.out)
 	}
 	return nil
 }
 
-func expandPaths(paths []string) ([]string, error) {
-	var out []string
+type loadTarget struct {
+	path    string
+	scanned bool
+}
+
+func expandPaths(paths []string) ([]loadTarget, error) {
+	var out []loadTarget
 	for _, path := range paths {
 		fi, err := os.Stat(path)
 		if err != nil {
 			return nil, err
 		}
 		if !fi.IsDir() {
-			out = append(out, path)
+			out = append(out, loadTarget{path: path})
 			continue
 		}
 		entries, err := os.ReadDir(path)
@@ -163,7 +184,7 @@ func expandPaths(paths []string) ([]string, error) {
 			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 				continue
 			}
-			out = append(out, filepath.Join(path, e.Name()))
+			out = append(out, loadTarget{path: filepath.Join(path, e.Name()), scanned: true})
 			found++
 		}
 		if found == 0 {
@@ -200,6 +221,9 @@ func (a *app) loadOne(path string, opts loadOptions, quiet bool) error {
 	if existing != nil && !opts.Force {
 		return fmt.Errorf("%s is already loaded from %s; pass -f to replace it", name, existing.Meta.Source)
 	}
+	if existing != nil {
+		fmt.Fprintf(a.out, "replaced %s (was loaded from %s)\n", name, filepath.Base(existing.Meta.Source))
+	}
 
 	var ask func(string, bool) (bool, error)
 	var pick func([]string) (int, error)
@@ -211,7 +235,7 @@ func (a *app) loadOne(path string, opts loadOptions, quiet bool) error {
 	total := len(k.names("contexts"))
 	plan, err := planImport(k, path, opts, a.ttyIn, ask, pick)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %v", shown, err)
 	}
 	if existing != nil && opts.Force && !opts.All && opts.Context == "" {
 		available := k.names("contexts")

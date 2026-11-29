@@ -61,8 +61,13 @@ knfg rm cloud --yes                                 # -y skips the prompt
 ```
 
 A directory load takes every regular file in it and skips the ones that are not
-kubeconfigs, naming each skip and exiting non-zero if anything was skipped. Store names
-come from the file basename, so use `-n` when loading a single file.
+kubeconfigs, warning about each skip and still exiting zero, because a folder of configs
+holds other things. A file you name explicitly that is not a kubeconfig is an error.
+Store names come from the file basename, so use `-n` when loading a single file.
+
+`-y` says yes to everything a load would ask: every context in each file, and replacing
+stores that are already loaded. It prints each replacement with the file it came from.
+It is the flag for scripting or for re-reading a directory in one shot.
 
 `refresh` re-reads the file each store was loaded from, keeping the contexts you
 imported and any namespace you set. Use it after credentials rotate.
