@@ -8,7 +8,11 @@ import (
 	"strings"
 )
 
-const contextWidth = 34
+const (
+	contextHead  = 6
+	contextTail  = 6
+	contextWidth = contextHead + contextTail + 3
+)
 
 type lsContext struct {
 	Name      string `json:"name"`
@@ -125,14 +129,13 @@ func renderTable(w io.Writer, rows []lsRow, all, wide, paint bool) {
 	}
 }
 
-// Middle truncation, because a GKE context's distinguishing part is the suffix.
+// Six characters each end: enough to tell two generated names apart, small
+// enough to leave the role column in view on a narrow terminal.
 func shift(s string, wide bool) string {
 	if wide || len(s) <= contextWidth {
 		return s
 	}
-	head := (contextWidth - 3) / 2
-	tail := contextWidth - 3 - head
-	return s[:head] + "..." + s[len(s)-tail:]
+	return s[:contextHead] + "..." + s[len(s)-contextTail:]
 }
 
 func renderJSON(w io.Writer, rows []lsRow) error {
@@ -196,10 +199,38 @@ func pad(s string, width int) string {
 	return s + strings.Repeat(" ", width-len(s))
 }
 
-func (a *app) runLs(stores []store, all, asJSON, wide bool) error {
+func (a *app) runLs(stores []store, filter []string, all, asJSON, wide bool) error {
 	rows, err := buildRows(stores, activeContext(a.root))
 	if err != nil {
 		return err
+	}
+	if len(filter) > 0 {
+		var selected []lsRow
+		seen := map[string]bool{}
+		for _, want := range filter {
+			found := false
+			for _, r := range rows {
+				if r.Name != want {
+					continue
+				}
+				found = true
+				if !seen[r.Name] {
+					seen[r.Name] = true
+					selected = append(selected, r)
+				}
+				break
+			}
+			if !found {
+				if got := suggestions(stores, want); len(got) > 0 {
+					return fmt.Errorf("no store named %s. Did you mean: %s", want, strings.Join(got, ", "))
+				}
+				return fmt.Errorf("no store named %s", want)
+			}
+		}
+		rows = selected
+		if !asJSON {
+			all = true
+		}
 	}
 	if asJSON {
 		return renderJSON(a.out, rows)

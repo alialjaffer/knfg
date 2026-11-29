@@ -99,3 +99,16 @@ func TestEmptyStoreList(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestShiftKeepsSixEachEnd(t *testing.T) {
+	long := "213846071402284469-cd0839ba46c544c418ec69e2563aec7f3"
+	if got := shift(long, false); got != "213846...aec7f3" {
+		t.Fatalf("got %q", got)
+	}
+	if got := shift(long, true); got != long {
+		t.Fatalf("--wide changed it: %q", got)
+	}
+	if got := shift("short-name", false); got != "short-name" {
+		t.Fatalf("short name truncated: %q", got)
+	}
+}

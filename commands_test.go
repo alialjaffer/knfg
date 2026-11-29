@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
 	"strings"
@@ -94,3 +95,73 @@ func TestRenameToExistingStore(t *testing.T) {
 		t.Fatal("rename onto an existing store accepted")
 	}
 }
+
+func TestLsStoreFilter(t *testing.T) {
+	root := t.TempDir()
+	seed(t, root,
+		store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}},
+		store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}},
+	)
+	if _, err := run(t, root, "pair:a"); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := run(t, root, "ls", "pair")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "pair") || !strings.Contains(out, "* a") || !strings.Contains(out, "b") {
+		t.Fatalf("contexts not expanded: %q", out)
+	}
+	if strings.Contains(out, "solo") {
+		t.Fatalf("filter leaked another store: %q", out)
+	}
+	if !strings.Contains(out, "exec:aws") {
+		t.Fatalf("role missing: %q", out)
+	}
+}
+
+func TestLsStoreFilterUnknown(t *testing.T) {
+	root := t.TempDir()
+	seed(t, root, store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}})
+	_, err := run(t, root, "ls", "nope")
+	if err == nil || !strings.Contains(err.Error(), "no store named nope") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestLsStoreFilterSeveral(t *testing.T) {
+	root := t.TempDir()
+	seed(t, root,
+		store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}},
+		store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}},
+	)
+	out, err := run(t, root, "ls", "solo", "pair")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "solo") || !strings.Contains(out, "pair") {
+		t.Fatalf("%q", out)
+	}
+}
+
+func TestLsStoreFilterJSON(t *testing.T) {
+	root := t.TempDir()
+	seed(t, root,
+		store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}},
+		store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}},
+	)
+	out, err := run(t, root, "ls", "pair", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []lsRow
+	if err := jsonUnmarshal(out, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Name != "pair" || len(rows[0].Contexts) != 2 {
+		t.Fatalf("%+v", rows)
+	}
+}
+
+func jsonUnmarshal(s string, v any) error { return json.Unmarshal([]byte(s), v) }

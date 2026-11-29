@@ -93,7 +93,7 @@ func newRootCmd(a *app) *cobra.Command {
 			}
 			warnKubeconfig(a.err, mergedPath(a.root))
 			if len(args) == 0 {
-				return a.runLs(stores, lsAll, lsJSON, lsWide)
+				return a.runLs(stores, nil, lsAll, lsJSON, lsWide)
 			}
 			t, err := resolve(stores, activeContext(a.root), args[0])
 			if err != nil {
@@ -116,18 +116,19 @@ func newRootCmd(a *app) *cobra.Command {
 	root.Flags().BoolVar(&lsWide, "wide", false, "do not truncate context names")
 
 	lsCmd := &cobra.Command{
-		Use:   "ls",
+		Use:   "ls [store...]",
 		Short: "List stores, marking the active one",
-		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		Args:  cobra.ArbitraryArgs,
+		RunE: func(_ *cobra.Command, args []string) error {
 			stores, err := listStores(a.root)
 			if err != nil {
 				return err
 			}
 			warnKubeconfig(a.err, mergedPath(a.root))
-			return a.runLs(stores, lsAllC, lsJSONC, lsWideC)
+			return a.runLs(stores, args, lsAllC, lsJSONC, lsWideC)
 		},
 	}
+	lsCmd.ValidArgsFunction = completeStoreNames(a.root)
 	lsCmd.Flags().BoolVar(&lsAllC, "all", false, "list every context")
 	lsCmd.Flags().BoolVar(&lsJSONC, "json", false, "print JSON")
 	lsCmd.Flags().BoolVar(&lsWideC, "wide", false, "do not truncate context names")

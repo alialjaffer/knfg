@@ -135,3 +135,10 @@ users:
 		t.Fatalf("%+v", id)
 	}
 }
+
+func TestCompanyOrgIsNotARole(t *testing.T) {
+	id := identOf(configWithCert(t, "Internet Widgits Pty Ltd", "jim"), "ctx")
+	if id.Role != "user" || id.Who != "jim" {
+		t.Fatalf("%+v", id)
+	}
+}

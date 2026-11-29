@@ -30,6 +30,7 @@ knfg                     # list stores; * marks the active one
 knfg ls --all            # every context, not one row per store
 knfg ls --json           # for scripts and prompts
 knfg ls --wide           # do not truncate long context names
+knfg ls config_back      # that store's contexts, one per line
 knfg pick                # numbered list, type a number to activate
 knfg current             # print just the active context
 knfg current --long      # context, identity and role, tab separated
@@ -44,9 +45,12 @@ knfg current --long      # context, identity and role, tab separated
 
 The role column comes from the client certificate's subject, read locally: `system:masters`
 shows as `admin`, any other group is shown as it is, and users that authenticate through an
-exec plugin or a token show that instead. No cluster call is made, so the listing works
-offline and instantly. Context names longer than 34 characters are shortened in the middle,
-because the distinguishing part of a generated name is usually its suffix.
+exec plugin or a token show that instead. An organization containing spaces is the company
+name a self-signed template filled in, so it shows as `user` rather than pretending to be a
+group. No cluster call is made, so the listing works offline and instantly.
+
+Long context names keep six characters at each end around `...`, because the part that tells
+two generated names apart is usually the suffix. `--wide` shows them whole.
 
 `knfg <selector>` activates a context. Three spellings, tried in this order:
 
@@ -60,9 +64,11 @@ Tab completion follows the same split: an empty line completes commands, a plain
 completes store names, and `store:` completes that store's contexts. Every completion is
 labelled `store:` or `context:` so a mixed list never leaves you guessing.
 
-`ls --json` emits one object per store with `name`, `active`, `source`, and a `contexts`
-array of `name`, `active`, `namespace`, `server`, `identity`, `role`. In `pick`, type the
-number to activate, or `q` to leave without changing anything.
+`ls` takes store names to narrow it down and always expands their contexts; several names
+work at once, and an unknown name is an error with suggestions. `ls --json` emits one object
+per store with `name`, `active`, `source`, and a `contexts` array of `name`, `active`,
+`namespace`, `server`, `identity`, `role`. In `pick`, type the number to activate, or `q` to
+leave without changing anything.
 
 ### Loading and upkeep
 

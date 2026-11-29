@@ -82,7 +82,9 @@ func identFromPEM(b []byte) (identity, bool) {
 		if g == "system:masters" {
 			return identity{Who: id.Who, Role: "admin"}, true
 		}
-		if strings.TrimSpace(g) != "" {
+		// Kubernetes group names never contain spaces; a spaced organization is
+		// the company name a self-signed template filled in.
+		if strings.TrimSpace(g) != "" && !strings.ContainsAny(g, " \t") {
 			groups = append(groups, g)
 		}
 	}

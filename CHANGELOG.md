@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
+### Added
+
+- `knfg ls [store...]` narrows the listing to the named stores and always expands their
+  contexts. Several names are accepted, and an unknown name errors with suggestions.
+
+### Changed
+
+- Long context names keep six characters at each end instead of fifteen, so the role and
+  namespace columns stay visible on a narrow terminal.
+- A certificate organization containing whitespace is treated as the company name a
+  self-signed template fills in, so it renders as `user` instead of a fake group.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
