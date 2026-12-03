@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- `knfg skill` prints the agent skill as markdown on stdout, so
+  `mkdir -p ~/.claude/skills/knfg && knfg skill > ~/.claude/skills/knfg/SKILL.md`
+  installs it. The skill is embedded from `internal/skill/knfg/SKILL.md`, so it always
+  matches the binary, and `skill` is reserved as a store name.
+
+### Changed
+
+- Repository layout: `cmd/knfg` holds the entry point, all logic lives in
+  `internal/knfg`, and the skill assets in `internal/skill`. The build flags that set
+  the version now target `internal/knfg.version` in the Makefile, the release workflow
+  and the Homebrew formula.
+
+### Fixed
+
+- `isTTY` asked the tty driver instead of testing for a character device. `/dev/null` is
+  a character device, so `knfg load config.yaml </dev/null` treated a redirected stdin as
+  a terminal, printed `Import all?` and then failed with `EOF`. `knfg rm` hit the same
+  path. Redirected and non-interactive runs now take the documented fallbacks.
+
 ## [0.5.0] - 2026-11-28
 
 ### Added
