@@ -33,8 +33,8 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-            -o "dist/knfg-${GOOS}-${GOARCH}" .
+          go build -trimpath -ldflags "-s -w -X github.com/alialjaffer/knfg/internal/knfg.version=$VERSION" \
+            -o "dist/knfg-${GOOS}-${GOARCH}" ./cmd/knfg
 
       - uses: actions/upload-artifact@v7
         with:

@@ -6,6 +6,7 @@ ifeq ($(VERSION),)
 VERSION := dev
 endif
 
+PKG   := github.com/alialjaffer/knfg/internal/knfg
 BIN   := $(HOME)/.local/bin
 SHARE := $(HOME)/.local/share
 TAP   := alialjaffer/tap
@@ -22,11 +23,11 @@ test:
 
 completions:
 	mkdir -p completions
-	go run . completion bash > completions/knfg.bash
-	go run . completion zsh > completions/_knfg
+	go run ./cmd/knfg completion bash > completions/knfg.bash
+	go run ./cmd/knfg completion zsh > completions/_knfg
 
 build: vet test
-	go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BIN_DIR)/$(BINARY) .
+	go build -trimpath -ldflags "-s -w -X $(PKG).version=$(VERSION)" -o $(BIN_DIR)/$(BINARY) ./cmd/knfg
 
 install: build
 	mkdir -p $(BIN) $(SHARE)/bash-completion/completions $(SHARE)/zsh/site-functions
