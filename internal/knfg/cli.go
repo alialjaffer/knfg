@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 var version = "dev"
@@ -68,9 +69,11 @@ func configRoot() string {
 	return filepath.Join(home, ".config", "knfg")
 }
 
+// isTTY asks the tty driver, rather than checking for a character device:
+// /dev/null is a character device too, and counting it as a terminal made
+// `knfg load < /dev/null` print a prompt and then fail on EOF.
 func isTTY(f *os.File) bool {
-	fi, err := f.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(f.Fd()))
 }
 
 func newRootCmd(a *app) *cobra.Command {
