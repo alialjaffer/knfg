@@ -57,6 +57,7 @@ users:
 }
 
 func TestRoleFromCert(t *testing.T) {
+	t.Parallel()
 	id := identOf(configWithCert(t, "system:masters", "masterclient"), "ctx")
 	if id.Role != "admin" || id.Who != "masterclient" {
 		t.Fatalf("%+v", id)
@@ -64,6 +65,7 @@ func TestRoleFromCert(t *testing.T) {
 }
 
 func TestRoleFromCertGroup(t *testing.T) {
+	t.Parallel()
 	id := identOf(configWithCert(t, "developers", "alice"), "ctx")
 	if id.Role != "developers" || id.Who != "alice" {
 		t.Fatalf("%+v", id)
@@ -71,6 +73,7 @@ func TestRoleFromCertGroup(t *testing.T) {
 }
 
 func TestRoleFromCertWithoutGroups(t *testing.T) {
+	t.Parallel()
 	id := identOf(configWithCert(t, "", "bob"), "ctx")
 	if id.Role != "user" || id.Who != "bob" {
 		t.Fatalf("%+v", id)
@@ -78,6 +81,7 @@ func TestRoleFromCertWithoutGroups(t *testing.T) {
 }
 
 func TestRoleFromExec(t *testing.T) {
+	t.Parallel()
 	k := mustParse(t, `apiVersion: v1
 kind: Config
 contexts:
@@ -96,6 +100,7 @@ users:
 }
 
 func TestCurrentLong(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	seed(t, root, store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}})
 	if _, err := run(t, root, "pair:a"); err != nil {
@@ -114,6 +119,7 @@ func TestCurrentLong(t *testing.T) {
 }
 
 func TestRoleFromCertFile(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "client.crt")
 	if err := os.WriteFile(path, certPEM(t, "system:masters", "filed"), 0o600); err != nil {
 		t.Fatal(err)
@@ -137,6 +143,7 @@ users:
 }
 
 func TestCompanyOrgIsNotARole(t *testing.T) {
+	t.Parallel()
 	id := identOf(configWithCert(t, "Internet Widgits Pty Ltd", "jim"), "ctx")
 	if id.Role != "user" || id.Who != "jim" {
 		t.Fatalf("%+v", id)

@@ -50,6 +50,7 @@ func mustParse(t *testing.T, s string) *kubeconfig {
 }
 
 func TestParseAndMarshalLosesNothing(t *testing.T) {
+	t.Parallel()
 	k := mustParse(t, execPlugin)
 	if got := k.names("contexts"); !reflect.DeepEqual(got, []string{"prod-admin", "prod-view"}) {
 		t.Fatalf("contexts %v", got)
@@ -81,6 +82,7 @@ func TestParseAndMarshalLosesNothing(t *testing.T) {
 }
 
 func TestEditOperations(t *testing.T) {
+	t.Parallel()
 	k := mustParse(t, execPlugin)
 	if err := k.renameEntry("contexts", "prod-view", "x:y"); err != nil {
 		t.Fatal(err)
@@ -123,6 +125,7 @@ func TestEditOperations(t *testing.T) {
 }
 
 func TestParseRejectsNonKubeconfig(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"", "just a string", "kind: Pod\n", "- a\n- b\n"} {
 		if _, err := parseKubeconfig([]byte(bad)); err == nil {
 			t.Fatalf("%q accepted", bad)
@@ -131,6 +134,7 @@ func TestParseRejectsNonKubeconfig(t *testing.T) {
 }
 
 func TestRoundTripRealFiles(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("KNFG_REAL_FIXTURES")
 	if dir == "" {
 		t.Skip("set KNFG_REAL_FIXTURES to a directory of kubeconfigs")
