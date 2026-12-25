@@ -19,3 +19,5 @@ jobs:
       - run: go test ./...
       - name: completions
         run: make completions && git diff --exit-code -- completions
+      - name: no tracked plan or archive folders
+        run: '! git ls-files | grep -Eq "(^|/)(plans|archives?)/"'
