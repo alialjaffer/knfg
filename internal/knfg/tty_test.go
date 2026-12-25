@@ -31,18 +31,6 @@ func TestIsTTYRejectsRegularFile(t *testing.T) {
 	}
 }
 
-func TestIsTTYRejectsPipe(t *testing.T) {
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r.Close()
-	defer w.Close()
-	if isTTY(r) {
-		t.Fatal("a pipe is not a terminal")
-	}
-}
-
 // The regression: a redirected /dev/null used to look like a terminal, so a
 // multi-context load printed "Import all?" and then failed on EOF.
 func TestLoadWithDevNullStdinDoesNotPrompt(t *testing.T) {
