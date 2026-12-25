@@ -66,6 +66,7 @@ func seed(t *testing.T, root string, entries ...store) []store {
 }
 
 func TestBuildMerged(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	stores := seed(t, root,
 		store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}},
@@ -110,6 +111,7 @@ func TestBuildMerged(t *testing.T) {
 }
 
 func TestBuildMergedKeepsOnlyImportedContexts(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	stores := seed(t, root, store{Name: "pair", Meta: storeMeta{Contexts: []string{"b"}, Default: "b"}})
 	k, err := buildMerged(stores, "pair")
@@ -128,6 +130,7 @@ func TestBuildMergedKeepsOnlyImportedContexts(t *testing.T) {
 }
 
 func TestBuildMergedPreservesExecPlugin(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	stores := seed(t, root, store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}})
 	k, err := buildMerged(stores, "")
@@ -148,6 +151,7 @@ func TestBuildMergedPreservesExecPlugin(t *testing.T) {
 }
 
 func TestRebuildAdoptsAndPreserves(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	seed(t, root,
 		store{Name: "solo", Meta: storeMeta{Contexts: []string{"admin"}, Default: "admin"}},

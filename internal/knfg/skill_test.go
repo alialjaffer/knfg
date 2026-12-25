@@ -32,11 +32,11 @@ func TestSkillPrintsMarkdown(t *testing.T) {
 func TestSkillFrontMatter(t *testing.T) {
 	md := skill.Markdown()
 	if !strings.HasPrefix(md, "---\nname: "+skill.Name+"\n") {
-		t.Fatalf("front matter name is not %q:\n%s", skill.Name, md[:80])
+		t.Fatalf("front matter name is not %q:\n%s", skill.Name, md[:min(len(md), 80)])
 	}
 	rest := strings.TrimPrefix(md, "---\nname: "+skill.Name+"\n")
 	if !strings.HasPrefix(rest, "description: ") {
-		t.Fatalf("no description line:\n%s", rest[:80])
+		t.Fatalf("no description line:\n%s", rest[:min(len(rest), 80)])
 	}
 	if !strings.Contains(md, "\n---\n") {
 		t.Fatal("front matter is not closed")

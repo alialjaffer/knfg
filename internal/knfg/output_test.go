@@ -24,6 +24,7 @@ func lsFixtures(t *testing.T) (string, []store) {
 }
 
 func TestRenderTable(t *testing.T) {
+	t.Parallel()
 	_, stores := lsFixtures(t)
 	rows, err := buildRows(stores, "pair:a")
 	if err != nil {
@@ -53,6 +54,7 @@ func TestRenderTable(t *testing.T) {
 }
 
 func TestRenderJSON(t *testing.T) {
+	t.Parallel()
 	_, stores := lsFixtures(t)
 	rows, err := buildRows(stores, "pair:a")
 	if err != nil {
@@ -92,6 +94,7 @@ func TestRenderJSON(t *testing.T) {
 }
 
 func TestEmptyStoreList(t *testing.T) {
+	t.Parallel()
 	var buf bytes.Buffer
 	renderTable(&buf, nil, false, false, false)
 	want := "no stores loaded\nrun: knfg load <kubeconfig> -n <name>\n"
@@ -101,6 +104,7 @@ func TestEmptyStoreList(t *testing.T) {
 }
 
 func TestShiftKeepsSixEachEnd(t *testing.T) {
+	t.Parallel()
 	long := "213846071402284469-cd0839ba46c544c418ec69e2563aec7f3"
 	if got := shift(long, false); got != "213846...aec7f3" {
 		t.Fatalf("got %q", got)

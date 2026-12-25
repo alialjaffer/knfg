@@ -113,6 +113,11 @@ func loadStore(root, name string) (*store, error) {
 	return s, nil
 }
 
+func storeExists(root, name string) bool {
+	_, err := os.Stat(filepath.Join(storesDir(root), name))
+	return err == nil
+}
+
 func listStores(root string) ([]store, error) {
 	entries, err := os.ReadDir(storesDir(root))
 	if err != nil {

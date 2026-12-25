@@ -215,6 +215,28 @@ func TestLoadNameCollision(t *testing.T) {
 	}
 }
 
+func TestLoadOverUnreadableStoreNeedsForce(t *testing.T) {
+	root := t.TempDir()
+	src := writeSource(t, t.TempDir(), "three", threeContexts)
+	dir := filepath.Join(storesDir(root), "three")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := run(t, root, "load", src)
+	if err == nil || !strings.Contains(err.Error(), "already loaded") {
+		t.Fatalf("expected collision error, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config")); err == nil {
+		t.Fatal("store was overwritten without -f")
+	}
+	if _, err := run(t, root, "load", src, "-f"); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+}
+
 func TestLoadRejectsBadName(t *testing.T) {
 	root := t.TempDir()
 	src := writeSource(t, t.TempDir(), "three", threeContexts)

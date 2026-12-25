@@ -1,6 +1,6 @@
 # knfg design
 
-Status: draft for approval, 2026-11-28
+Status: shipped in 0.1.0 (2026-11-28). Kept as the record of decisions.
 
 ## Intent
 
@@ -219,21 +219,6 @@ buys is silent field loss, so it is paid for with round-trip tests: load each fi
 write it, re-read it, and assert semantic equality, including the eight real files in
 `~/.kube` on this machine when present (skipped in CI, never committed).
 
-## Package layout
-
-Single `package main`, split by concern, matching `s2t` and `seshr`:
-
-```
-main.go        cobra root, ls, version, init
-load.go        load, context selection prompt, path resolution
-store.go       store directory CRUD, meta.json, name validation
-merge.go       kubeconfig parse, rename, merge, atomic write
-resolve.go     selector resolution and near-miss suggestions
-prompt.go      TTY detection, ask, pick-one
-complete.go    ValidArgsFunction
-*_test.go      one per file
-```
-
 ## Release
 
 Same as `seshr`: module `github.com/alialjaffer/knfg`, `-X main.version`, `Makefile` with
@@ -265,7 +250,7 @@ export KUBECONFIG=$HOME/.config/knfg/knfg.yaml
 `knfg init` creates `~/.config/knfg/` and a valid empty `knfg.yaml` first, so pasting the export
 line before the first load never points kubectl at a missing file. It then prints exactly that
 line plus the completion line, and warns when `KUBECONFIG` points somewhere else. It never edits
-a shell file.
+a shell file. The owner runs the loads and the `.bashrc` edit. Do not run them, or edit `.bashrc`, unless the owner asks.
 
 ## Performance
 
@@ -283,11 +268,3 @@ warranted.
 - `knfg refresh` re-reads `meta.source`, keeps the imported context set, and rewrites the
   store copy.
 - Subcommand names are reserved store names.
-
-## What is left to the builder
-
-- Exact struct field sets and the catch-all mechanism for unknown YAML keys.
-- Prompt wording beyond the two lines quoted above.
-- Test fixture design covering exec plugins, auth-providers, relative cert paths, extensions,
-  duplicate names across stores, and a store whose name collides with a context name.
-- Whether `knfg ls` colour is forced off when `NO_COLOR` is set (it should be).
