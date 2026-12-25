@@ -218,8 +218,13 @@ func (a *app) loadOne(path string, opts loadOptions, quiet bool) error {
 	}
 
 	existing, _ := loadStore(a.root, name)
-	if existing != nil && !opts.Force {
-		return fmt.Errorf("%s is already loaded from %s; pass -f to replace it", name, existing.Meta.Source)
+	exists := storeExists(a.root, name)
+	if exists && !opts.Force {
+		from := ""
+		if existing != nil {
+			from = " from " + existing.Meta.Source
+		}
+		return fmt.Errorf("%s is already loaded%s; pass -f to replace it", name, from)
 	}
 	if existing != nil {
 		fmt.Fprintf(a.out, "replaced %s (was loaded from %s)\n", name, filepath.Base(existing.Meta.Source))
@@ -274,7 +279,7 @@ func (a *app) loadOne(path string, opts loadOptions, quiet bool) error {
 	}
 	active, err := rebuild(a.root, desired)
 	if err != nil {
-		if existing == nil {
+		if !exists {
 			_ = removeStore(a.root, plan.Name)
 			_, _ = rebuild(a.root, "")
 		}
