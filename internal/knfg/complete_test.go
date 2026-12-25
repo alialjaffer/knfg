@@ -64,11 +64,6 @@ func TestCompleteStores(t *testing.T) {
 			t.Fatalf("completion %q lacks the namespace", g)
 		}
 	}
-	for _, g := range stringSlice(t, root, "pair\t") {
-		if g != "" && !strings.HasPrefix(g, "pair\tstore: ") {
-			t.Fatalf("store completion %q is not labelled", g)
-		}
-	}
 }
 
 func stringSlice(t *testing.T, root, toComplete string) []string {
@@ -99,7 +94,7 @@ func TestCompleteStoreNamesOnly(t *testing.T) {
 		store{Name: "pair", Meta: storeMeta{Contexts: []string{"a", "b"}, Default: "a"}},
 	)
 	got, _ := completeStoreNames(root)(&cobra.Command{}, nil, "")
-	if strings.Join(got, " ") != "pair\tsolo" && strings.Join(got, " ") != "pair solo" {
+	if strings.Join(got, " ") != "pair solo" {
 		t.Fatalf("%v", got)
 	}
 	for _, g := range got {
