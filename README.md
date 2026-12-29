@@ -1,4 +1,9 @@
-# knfg
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/dark.png">
+    <img src="docs/logo/light.png" alt="knfg" width="660">
+  </picture>
+</h1>
 
 Kubeconfigs as named stores. Load a kubeconfig once, name it, then change clusters
 with one word.
@@ -13,6 +18,11 @@ knfg                                          # list stores, * marks the active 
 Everything lives in `~/.config/knfg/`. `KUBECONFIG` points at the generated
 `knfg.yaml`, so kubectl, k9s, helm and every new shell follow along. Switching rewrites
 one line in that file.
+
+
+![Switch clusters with one word](docs/screenshots/overview.webp)
+
+*The picture uses made-up data.*
 
 ## Install
 
